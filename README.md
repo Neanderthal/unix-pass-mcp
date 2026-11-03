@@ -37,6 +37,9 @@ Single-chokepoint subprocess. Strict input validation. No shell, no clipboard, n
 [83-second MP4](https://github.com/Neanderthal/unix-pass-mcp/releases/download/v0.2.0/demo.mp4)
 · [How it was recorded](docs/demo.md)
 
+Trying the beta? [Report installation feedback](https://github.com/Neanderthal/unix-pass-mcp/issues/1).
+[Launch status](docs/launch/status.md) tracks package and directory publication separately.
+
 ## Table of contents
 
 - [Why this exists](#why-this-exists)

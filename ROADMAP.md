@@ -124,7 +124,8 @@ Deferred from original M5 plan:
 - [x] PyPI Trusted Publishing and MCP Registry workflow prepared
 - [ ] First PyPI upload and live MCP Registry record verified
 - [x] Synthetic-store MP4/GIF demo and reproducible recording scripts
-- [ ] Glama listing and curated-directory PR submitted
+- [x] Curated-directory PR submitted: punkpeye/awesome-mcp-servers#18526
+- [ ] Glama submission (account sign-in pending)
 - [ ] Optional: `Dockerfile` for sandboxed execution (mounts `~/.password-store` and `~/.gnupg` read-only by default)
 
 **Done when**: a user can `pipx install unix-pass-mcp` and add three lines to their MCP client config.
