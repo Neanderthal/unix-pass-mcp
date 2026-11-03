@@ -22,7 +22,14 @@ def _git_init_store(store_dir: Path) -> None:
 
     We also need to set a local user.name/user.email so commits don't fail in CI.
     """
-    env = {**os.environ, "PASSWORD_STORE_DIR": str(store_dir)}
+    env = {
+        **os.environ,
+        "PASSWORD_STORE_DIR": str(store_dir),
+        "GIT_AUTHOR_NAME": "unix-pass-mcp tests",
+        "GIT_AUTHOR_EMAIL": "test@example.invalid",
+        "GIT_COMMITTER_NAME": "unix-pass-mcp tests",
+        "GIT_COMMITTER_EMAIL": "test@example.invalid",
+    }
     subprocess.run(["pass", "git", "init"], capture_output=True, check=True, env=env, timeout=15)
     subprocess.run(
         ["git", "-C", str(store_dir), "config", "user.email", "test@example.invalid"],
@@ -43,7 +50,9 @@ def test_git_status_refuses_before_init(real_store: Path) -> None:
         server.git_status()
 
 
-def test_git_status_clean_after_init(real_store: Path) -> None:
+def test_git_status_clean_after_init(real_store: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     _git_init_store(real_store)
     info = server.git_status()
     assert info["clean"] is True
