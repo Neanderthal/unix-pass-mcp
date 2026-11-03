@@ -119,9 +119,12 @@ Deferred from original M5 plan:
 
 ## M6 — Distribution (½ day)
 
-- [ ] `claude_desktop_config.json` snippet in README
-- [ ] `mcp install` compatibility (`unix-pass-mcp` works as `stdio` server)
-- [ ] PyPI publish workflow (tag → build → upload)
+- [x] Versioned client examples for Codex, Claude Code, and Claude Desktop
+- [x] Tested stdio installation and compatibility with legacy/modern protocol clients
+- [x] PyPI Trusted Publishing and MCP Registry workflow prepared
+- [ ] First PyPI upload and live MCP Registry record verified
+- [x] Synthetic-store MP4/GIF demo and reproducible recording scripts
+- [ ] Glama listing and curated-directory PR submitted
 - [ ] Optional: `Dockerfile` for sandboxed execution (mounts `~/.password-store` and `~/.gnupg` read-only by default)
 
 **Done when**: a user can `pipx install unix-pass-mcp` and add three lines to their MCP client config.

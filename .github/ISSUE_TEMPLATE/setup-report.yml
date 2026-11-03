@@ -1,0 +1,38 @@
+name: Installation and early-user feedback
+description: Report setup friction or a throwaway-store reproduction.
+title: "Setup feedback: "
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Do not include passwords, passphrases, real entry names/content, OTP
+        secrets/codes, or unredacted logs. Use a throwaway store to reproduce issues.
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Linux distribution, Python version, and MCP client/version.
+    validations:
+      required: true
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: Installation outcome
+      options:
+        - Installed and connected
+        - Installed but could not connect
+        - Could not install
+    validations:
+      required: true
+  - type: textarea
+    id: feedback
+    attributes:
+      label: What happened?
+      description: Include the command/example used and sanitized error codes.
+    validations:
+      required: true
+  - type: textarea
+    id: usage
+    attributes:
+      label: Tools tried and follow-up
+      description: Which tools were useful? Have you used it in a second session?

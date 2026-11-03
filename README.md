@@ -30,6 +30,13 @@ Single-chokepoint subprocess. Strict input validation. No shell, no clipboard, n
 > See [installation examples](docs/installation.md), the [demo](docs/demo.md), and
 > [release/publishing instructions](docs/releasing.md).
 
+## Demo
+
+[![Real MCP calls using a synthetic store](https://raw.githubusercontent.com/Neanderthal/unix-pass-mcp/v0.2.0/docs/assets/demo.gif)](https://github.com/Neanderthal/unix-pass-mcp/blob/main/docs/demo.md)
+
+[83-second MP4](https://github.com/Neanderthal/unix-pass-mcp/releases/download/v0.2.0/demo.mp4)
+· [How it was recorded](docs/demo.md)
+
 ## Table of contents
 
 - [Why this exists](#why-this-exists)
