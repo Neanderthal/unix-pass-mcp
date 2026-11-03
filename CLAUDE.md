@@ -1,6 +1,6 @@
 # unix-pass-mcp
 
-MCP server wrapping the Unix `pass` password manager. Python 3.11+, FastMCP. Single chokepoint over `subprocess`; nothing else may shell out.
+MCP server wrapping the Unix `pass` password manager. Python 3.11+, MCP SDK v2. Single chokepoint over `subprocess`; nothing else may shell out.
 
 ## Commands
 
@@ -30,3 +30,10 @@ See [`ROADMAP.md`](./ROADMAP.md). M0 + M1 + M2 + M3a + M3b(init/reencrypt) + M4 
 - Mutating tools call `security.require_writes()`; destructive ones call `security.require_destructive()`. Never bypass.
 - Audit log records action + pass-name + outcome only — never values, never field contents.
 - Integration tests must mint their own throwaway GPG key in an ephemeral `GNUPGHOME`. Never touch the user's real `~/.gnupg` or `~/.password-store`.
+
+### MCP SDK compatibility
+
+The server uses the official SDK v2 `MCPServer` API and requires `mcp>=2.3,<3`.
+Its stdio transport supports both legacy initialization and July 2026 per-request
+metadata/discovery. Tests launch real stdio clients in both modes. The lockfile
+records the tested dependency set; use `uv sync --locked --extra dev` to reproduce it.

@@ -27,7 +27,7 @@ Wraps the `pass(1)` CLI; never re-implements GPG or storage logic.
 ```
 src/unix_pass_mcp/
 ├── __init__.py
-├── server.py        # FastMCP entry, tool registration, lifespan
+├── server.py        # MCPServer entry, tool registration, lifespan
 ├── pass_cli.py      # subprocess wrapper around `pass` (the only place that calls it)
 ├── security.py      # name validation, write/destructive gates, allowed-path checks
 ├── fields.py        # parse/serialize multiline `Key: value` body
@@ -46,7 +46,7 @@ tests/
 
 ## 3. Tool surface
 
-All tools are async (FastMCP handles transport). Sensitive return values carry `meta = {"sensitive": true}` so MCP hosts can refuse to cache/log.
+MCP transport handlers are async; synchronous orchestration runs in worker threads. Sensitive return values carry `meta = {"sensitive": true}` so MCP hosts can refuse to cache/log.
 
 ### Read tools (always available)
 
@@ -306,3 +306,10 @@ roll back changes already completed by `pass`; inspect the entry before retrying
 a write. Production subprocess launches, including unlock dialogs, are centralized
 in `pass_cli.execute`. Local tools advertise `openWorldHint: false`; network git
 tools advertise `openWorldHint: true`.
+
+### MCP SDK compatibility
+
+The server uses the official SDK v2 `MCPServer` API and requires `mcp>=2.3,<3`.
+Its stdio transport supports both legacy initialization and July 2026 per-request
+metadata/discovery. Tests launch real stdio clients in both modes. The lockfile
+records the tested dependency set; use `uv sync --locked --extra dev` to reproduce it.

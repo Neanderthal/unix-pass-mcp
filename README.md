@@ -16,15 +16,15 @@ Single-chokepoint subprocess. Strict input validation. No shell, no clipboard, n
 
 ![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
-![MCP 1.21](https://img.shields.io/badge/MCP-1.21-purple)
-![Tests: 346 unit + 45 integration](https://img.shields.io/badge/tests-346%20unit%20%2B%2045%20integration-brightgreen)
+![MCP 2.3](https://img.shields.io/badge/MCP-2.3-purple)
+![Tests](https://img.shields.io/badge/tests-unit%20%2B%20integration%20%2B%20protocol-brightgreen)
 
 </div>
 
 ---
 
 > **Status — M5 complete.** Read · safe-write · key administration · TOTP/OTP · git · hardening surfaces all shipped.
-> **24 tools, 346 unit tests + 45 real-GPG integration tests, all green.**
+> **24 tools with unit, real-GPG integration, and stdio protocol regression suites.**
 > Distribution (M6) is next on the [roadmap](./ROADMAP.md).
 
 ## Table of contents
@@ -278,8 +278,8 @@ Standard `pass` env vars are passed through (`PASSWORD_STORE_DIR`, `PASSWORD_STO
 ```bash
 uv run ruff check
 uv run ruff format --check
-uv run pytest -q tests/unit                                 # 346 fast tests
-PASS_MCP_INTEGRATION=1 uv run pytest -q tests/integration   # 45 real-GPG tests
+uv run pytest -q tests/unit                                 # fast tests
+PASS_MCP_INTEGRATION=1 uv run pytest -q tests/integration   # real-GPG tests
 ```
 
 The integration suite mints a throwaway RSA key in an ephemeral `GNUPGHOME` (1-day expiry, no passphrase) and exercises real `pass`. CI runs both tiers across Python 3.11 / 3.12 / 3.13.
@@ -363,3 +363,10 @@ roll back changes already completed by `pass`; inspect the entry before retrying
 a write. Production subprocess launches, including unlock dialogs, are centralized
 in `pass_cli.execute`. Local tools advertise `openWorldHint: false`; network git
 tools advertise `openWorldHint: true`.
+
+### MCP SDK compatibility
+
+The server uses the official SDK v2 `MCPServer` API and requires `mcp>=2.3,<3`.
+Its stdio transport supports both legacy initialization and July 2026 per-request
+metadata/discovery. Tests launch real stdio clients in both modes. The lockfile
+records the tested dependency set; use `uv sync --locked --extra dev` to reproduce it.

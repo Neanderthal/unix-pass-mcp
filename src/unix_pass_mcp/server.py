@@ -25,9 +25,9 @@ from pathlib import Path
 from typing import Any
 
 import anyio
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.exceptions import ToolError
-from mcp.types import CallToolResult, TextContent, ToolAnnotations
+from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import ValidationError
 
 from . import agent, audit, fields, git_cmd, otp, pass_cli, security, store
@@ -38,15 +38,17 @@ def _tool_error(code: str, message: str) -> CallToolResult:
     error = {"error": {"code": code, "message": message}}
     return CallToolResult(
         content=[TextContent(type="text", text=json.dumps(error))],
-        structuredContent=error,
-        isError=True,
+        structured_content=error,
+        is_error=True,
     )
 
 
-class PassMCP(FastMCP):
-    async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
+class PassMCP(MCPServer):
+    async def call_tool(
+        self, name: str, arguments: dict[str, Any], context: Context | None = None
+    ) -> Any:
         try:
-            result = await super().call_tool(name, arguments)
+            result = await super().call_tool(name, arguments, context)
         except ToolError as exc:
             cause = exc.__cause__
             if isinstance(cause, PassError):
@@ -54,7 +56,7 @@ class PassMCP(FastMCP):
             if isinstance(cause, ValidationError):
                 return _tool_error("invalid_argument", "arguments do not match the tool schema")
             return _tool_error("internal_error", "tool execution failed")
-        structured = result[1] if isinstance(result, tuple) else None
+        structured = result.structured_content if isinstance(result, CallToolResult) else None
         if isinstance(structured, dict) and structured.get("ok") is False:
             code = str(structured.get("reason", "operation_failed"))
             return _tool_error(code, str(structured.get("stderr") or code))
@@ -63,6 +65,7 @@ class PassMCP(FastMCP):
 
 mcp = PassMCP(
     name="unix-pass-mcp",
+    version="0.2.0",
     instructions=(
         "Read/write access to the Unix `pass` password manager. "
         "Write tools refuse unless PASS_MCP_ALLOW_WRITES=1; destructive tools "
@@ -79,11 +82,11 @@ def tool(**options: Any) -> Any:
     """Register async transport handlers while keeping orchestration directly testable."""
     annotations = options.get("annotations")
     if annotations is not None:
-        annotations.openWorldHint = options.get("name") in {"git_pull", "git_push"}
+        annotations.open_world_hint = options.get("name") in {"git_pull", "git_push"}
 
     def register(handler: Any) -> Any:
         def invoke(*args: Any, **kwargs: Any) -> Any:
-            mutating = annotations is not None and not annotations.readOnlyHint
+            mutating = annotations is not None and not annotations.read_only_hint
             if not mutating:
                 pass_cli.check_cancelled()
                 return handler(*args, **kwargs)
@@ -150,7 +153,7 @@ def _decrypt(name: str) -> fields.ParsedEntry:
         "git/agent/signing status, and any configuration warnings. "
         "Call this first to confirm the store is reachable and healthy."
     ),
-    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False),
+    annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False),
 )
 def store_info() -> dict[str, Any]:
     info = store.collect()
@@ -163,7 +166,7 @@ def store_info() -> dict[str, Any]:
         "List all pass-names (entries) in the store, optionally scoped to a subfolder. "
         "Returns a flat sorted list of names without the .gpg suffix. Does not decrypt."
     ),
-    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False),
+    annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False),
 )
 def list_entries(subfolder: str | None = None) -> dict[str, Any]:
     sub = security.validate_subfolder(subfolder)
@@ -178,7 +181,7 @@ def list_entries(subfolder: str | None = None) -> dict[str, Any]:
         "Find pass-names whose leaf name contains `query` (case-insensitive substring). "
         "Mirrors `pass find`. Does not decrypt."
     ),
-    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False),
+    annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False),
 )
 def find_entries(query: str, subfolder: str | None = None) -> dict[str, Any]:
     if not isinstance(query, str) or not query:
@@ -196,7 +199,7 @@ def find_entries(query: str, subfolder: str | None = None) -> dict[str, Any]:
         "Pass `line` to return a different line (1-indexed). The returned `value` is "
         "sensitive; clients should not log or cache it."
     ),
-    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False),
+    annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False),
     meta={"sensitive": True},
 )
 def show(name: str, line: int = 1) -> dict[str, Any]:
@@ -221,7 +224,7 @@ def show(name: str, line: int = 1) -> dict[str, Any]:
         "(e.g. `URL`, `Username`, `otpauth`). Field lookup is case-insensitive. "
         "Returns null `value` if the field is absent. The password line is never returned."
     ),
-    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False),
+    annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False),
     meta={"sensitive": True},
 )
 def show_field(name: str, field: str) -> dict[str, Any]:
@@ -254,7 +257,7 @@ def show_field(name: str, field: str) -> dict[str, Any]:
         "(useful when the store has multiple `.gpg-id` recipients and you want "
         "to warm a specific key); without it, the smallest in-scope entry is used."
     ),
-    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True),
+    annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True),
 )
 def unlock_agent(target: str | None = None) -> dict[str, object]:
     target_path: Path | None = None
@@ -287,7 +290,7 @@ def unlock_agent(target: str | None = None) -> dict[str, object]:
         "field names exist, whether a password is present, and the "
         "raw line count. Useful to inspect entry structure without surfacing the password."
     ),
-    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False),
+    annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False),
 )
 def show_metadata(name: str) -> dict[str, Any]:
     try:
@@ -352,7 +355,7 @@ def _insert_via_stdin(name: str, body: str, *, multiline: bool, force: bool) -> 
         "(never argv) so it never appears in /proc/<pid>/cmdline. Refuses if the "
         "entry exists unless `force=true`. Requires PASS_MCP_ALLOW_WRITES=1."
     ),
-    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False),
+    annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False),
 )
 def insert(name: str, password: str, force: bool = False) -> dict[str, Any]:
     security.require_writes()
@@ -376,7 +379,7 @@ def insert(name: str, password: str, force: bool = False) -> dict[str, Any]:
         "Body is passed via stdin. Refuses if the entry exists unless `force=true`. "
         "Requires PASS_MCP_ALLOW_WRITES=1."
     ),
-    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False),
+    annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False),
 )
 def insert_multiline(name: str, body: str, force: bool = False) -> dict[str, Any]:
     security.require_writes()
@@ -404,7 +407,7 @@ def insert_multiline(name: str, body: str, force: bool = False) -> dict[str, Any
         "Pass `simulate=true` to compute the would-be body without writing — useful for "
         "agent dry-runs. Requires PASS_MCP_ALLOW_WRITES=1 (also for simulate)."
     ),
-    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True),
+    annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True),
     meta={"sensitive": True},
 )
 def set_field(name: str, field: str, value: str, simulate: bool = False) -> dict[str, Any]:
@@ -448,7 +451,7 @@ def set_field(name: str, field: str, value: str, simulate: bool = False) -> dict
         "preserving the password and all other lines. No-op if the field is absent. "
         "Pass `simulate=true` for a dry-run. Requires PASS_MCP_ALLOW_WRITES=1."
     ),
-    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True),
+    annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True),
     meta={"sensitive": True},
 )
 def unset_field(name: str, field: str, simulate: bool = False) -> dict[str, Any]:
@@ -494,7 +497,7 @@ def unset_field(name: str, field: str, simulate: bool = False) -> dict[str, Any]
         "the entry already exists. Returns the generated password (sensitive). "
         "Requires PASS_MCP_ALLOW_WRITES=1."
     ),
-    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False),
+    annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False),
     meta={"sensitive": True},
 )
 def generate(
@@ -558,7 +561,7 @@ def generate(
         "in the current window — if it's very low (<5s), wait for the next window before "
         "submitting. Marked sensitive."
     ),
-    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True),
+    annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True),
     meta={"sensitive": True},
 )
 def otp_tool(name: str) -> dict[str, Any]:
@@ -595,7 +598,7 @@ def otp_tool(name: str) -> dict[str, Any]:
         "Use this only when you need to re-enroll the same secret elsewhere; for "
         "submitting a code, prefer `otp`. Marked sensitive."
     ),
-    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False),
+    annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False),
     meta={"sensitive": True},
 )
 def otp_uri(name: str) -> dict[str, Any]:
@@ -620,7 +623,7 @@ def otp_uri(name: str) -> dict[str, Any]:
         "password and all other lines. The URI is validated before write. Refuses if "
         "the entry does not exist (use `insert` first). Requires PASS_MCP_ALLOW_WRITES=1."
     ),
-    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True),
+    annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True),
 )
 def otp_set(name: str, uri: str) -> dict[str, Any]:
     security.require_writes()
@@ -686,7 +689,7 @@ def _move_or_copy(action: str, src: str, dst: str, *, force: bool) -> dict[str, 
         "recipients if they differ. Refuses if the destination exists unless `force=true`. "
         "Requires PASS_MCP_ALLOW_WRITES=1."
     ),
-    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False),
+    annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False),
 )
 def mv(src: str, dst: str, force: bool = False) -> dict[str, Any]:
     return _move_or_copy("mv", src, dst, force=force)
@@ -699,7 +702,7 @@ def mv(src: str, dst: str, force: bool = False) -> dict[str, Any]:
         "if they differ. Refuses if the destination exists unless `force=true`. "
         "Requires PASS_MCP_ALLOW_WRITES=1."
     ),
-    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False),
+    annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False),
 )
 def cp(src: str, dst: str, force: bool = False) -> dict[str, Any]:
     return _move_or_copy("cp", src, dst, force=force)
@@ -717,7 +720,7 @@ def cp(src: str, dst: str, force: bool = False) -> dict[str, Any]:
         "to acknowledge. Returns matched lines (sensitive — they're decrypted "
         "content). Honours PASS_MCP_GREP_TIMEOUT_SECONDS (default 120s)."
     ),
-    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True),
+    annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True),
     meta={"sensitive": True},
 )
 def grep(
@@ -785,7 +788,7 @@ def grep(
         "dirty paths. Refuses if the store is not a git repository (run "
         "`pass git init` first)."
     ),
-    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True),
+    annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True),
 )
 def git_status() -> dict[str, Any]:
     try:
@@ -803,7 +806,7 @@ def git_status() -> dict[str, Any]:
         "Return recent commits in the password store as `[{hash, subject}, ...]`. "
         "`limit` defaults to 20 (max 200). Useful for auditing what changed and when."
     ),
-    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True),
+    annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True),
 )
 def git_log(limit: int = 20) -> dict[str, Any]:
     try:
@@ -824,7 +827,7 @@ def git_log(limit: int = 20) -> dict[str, Any]:
         "`{ok, output, stderr}`. On failure the agent should call `git_status` to "
         "diagnose."
     ),
-    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False),
+    annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False),
 )
 def git_pull() -> dict[str, Any]:
     security.require_network()
@@ -843,7 +846,7 @@ def git_pull() -> dict[str, Any]:
         "Push local commits to the configured upstream. Requires "
         "PASS_MCP_ALLOW_NETWORK=1. Returns `{ok, output, stderr}`. Does not force-push."
     ),
-    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True),
+    annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True),
 )
 def git_push() -> dict[str, Any]:
     security.require_network()
@@ -941,7 +944,7 @@ def _read_subdir_gpg_ids(subfolder: str | None) -> list[str]:
         "the user out); pass `force=true` to override (e.g. team scenarios where you're "
         "delegating access). Requires PASS_MCP_ALLOW_DESTRUCTIVE=1."
     ),
-    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False),
+    annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False),
 )
 def init(gpg_ids: list[str], subfolder: str | None = None, force: bool = False) -> dict[str, Any]:
     security.require_destructive()
@@ -1005,7 +1008,7 @@ def init(gpg_ids: list[str], subfolder: str | None = None, force: bool = False) 
         "force a fresh ciphertext without changing the recipient set. "
         "Requires PASS_MCP_ALLOW_DESTRUCTIVE=1."
     ),
-    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True),
+    annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True),
 )
 def reencrypt(subfolder: str | None = None) -> dict[str, Any]:
     security.require_destructive()
