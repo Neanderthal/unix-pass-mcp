@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+_FIELD_KEY = re.compile(r"[A-Za-z][A-Za-z0-9_\-]*")
 _FIELD_LINE = re.compile(r"^([A-Za-z][A-Za-z0-9_\-]*):\s?(.*)$")
 _OTPAUTH_LINE = re.compile(r"^otpauth://", re.IGNORECASE)
 
@@ -52,18 +53,19 @@ class ParsedEntry:
 
     def set_field(self, key: str, value: str) -> None:
         """Update existing field in place (preserving original case), else append."""
-        if not _FIELD_LINE.match(f"{key}: {value}".split("\n", 1)[0]):
-            raise ValueError(f"invalid field key: {key!r}")
+        if not _FIELD_KEY.fullmatch(key):
+            raise ValueError("invalid field key")
         if "\n" in value or "\r" in value:
             raise ValueError("field value must not contain newlines")
         target = key.lower()
+        updated = False
         for idx, line in enumerate(self.lines):
             match = _FIELD_LINE.match(line)
             if match and match.group(1).lower() == target:
-                original_key = match.group(1)
-                self.lines[idx] = f"{original_key}: {value}"
-                return
-        self.lines.append(f"{key}: {value}")
+                self.lines[idx] = f"{match.group(1)}: {value}"
+                updated = True
+        if not updated:
+            self.lines.append(f"{key}: {value}")
 
     def get_otpauth_uri(self) -> str | None:
         """Return the `otpauth://` URI in the entry, or None.

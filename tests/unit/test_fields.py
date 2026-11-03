@@ -124,3 +124,18 @@ def test_metadata_never_returns_arbitrary_field_secrets() -> None:
         "field_names": ["Password", "Token"],
         "raw_lines": 3,
     }
+
+
+def test_set_field_updates_all_case_insensitive_duplicates() -> None:
+    entry = fields.parse("password\nUsername: first\nusername: last\nNote: keep\n")
+    entry.set_field("USERNAME", "new")
+    assert entry.get_field("Username") == "new"
+    assert entry.lines == ["Username: new", "username: new", "Note: keep"]
+
+
+@pytest.mark.parametrize("key", ["URL: injected\nToken", "URL: injected", "Token\r", "Bad Key", ""])
+def test_set_field_rejects_injected_or_invalid_keys(key: str) -> None:
+    entry = fields.parse("password\nNote: keep\n")
+    with pytest.raises(ValueError, match="invalid field key"):
+        entry.set_field(key, "synthetic")
+    assert fields.serialize(entry) == "password\nNote: keep\n"

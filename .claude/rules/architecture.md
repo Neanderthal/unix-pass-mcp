@@ -178,7 +178,8 @@ otpauth://totp/...  ← consumed by pass-otp
 - Line 1 is always treated as the password (never parsed as a field).
 - A "field line" matches `^[A-Za-z][A-Za-z0-9_-]*:\s*` (case-insensitive lookup, original case preserved on write).
 - Non-matching lines are kept verbatim (round-trip safe).
-- `set_field` updates an existing field in place; appends if missing.
+- `set_field` validates the complete field key, updates every case-insensitive
+  duplicate in place, and appends if missing. Existing key capitalization is preserved.
 - `unset_field` removes the line entirely.
 
 ---
