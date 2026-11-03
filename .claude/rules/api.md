@@ -132,3 +132,12 @@ the entry name. Patterns are operands, including those starting with `-`; invali
 patterns fail before decryption. `PASS_MCP_GREP_TIMEOUT_SECONDS` is a positive,
 finite total budget for the entire search. `redacted_entries` remains zero because
 excluded entries are never searched.
+
+### Recipient administration scope
+
+`init` and `reencrypt` require permission for the entire affected subtree, including
+future entries whose recipients would change. With path scoping enabled, grant a
+literal subtree such as `web/*` (or an ancestor subtree). Root administration
+requires an unrestricted store or `*`. Empty-list recipient removal follows the
+same checks. Symlinked descendants are rejected before any mutation. A nonempty
+allowlist containing only separators denies all paths.

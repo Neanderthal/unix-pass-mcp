@@ -859,6 +859,7 @@ def _read_subdir_gpg_ids(subfolder: str | None) -> list[str]:
 def init(gpg_ids: list[str], subfolder: str | None = None, force: bool = False) -> dict[str, Any]:
     security.require_destructive()
     sub = security.validate_subfolder(subfolder)
+    security.assert_subtree_allowed(sub)
     security.assert_safe_store_path(security.store_path(sub or "") / ".gpg-id")
     if not isinstance(gpg_ids, list):
         raise PassError("`gpg_ids` must be a list of strings", code="invalid_argument")
@@ -922,6 +923,7 @@ def init(gpg_ids: list[str], subfolder: str | None = None, force: bool = False) 
 def reencrypt(subfolder: str | None = None) -> dict[str, Any]:
     security.require_destructive()
     sub = security.validate_subfolder(subfolder)
+    security.assert_subtree_allowed(sub)
     current = _read_subdir_gpg_ids(sub)
     if not current:
         raise NotFound(f"no .gpg-id at {('root' if sub is None else sub)!r}; cannot reencrypt")

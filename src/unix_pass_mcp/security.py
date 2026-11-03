@@ -82,14 +82,14 @@ def assert_path_allowed(name: str) -> None:
 def path_allowed(name: str) -> bool:
     """Non-raising variant of `assert_path_allowed`. True iff `name` is in scope."""
     globs = _allowed_globs()
-    if not globs:
+    if not allowlist_active():
         return True
     return any(fnmatch.fnmatchcase(name, pattern) for pattern in globs)
 
 
 def allowlist_active() -> bool:
     """True iff PASS_MCP_ALLOWED_PATHS is non-empty (i.e. scoping is in effect)."""
-    return bool(_allowed_globs())
+    return bool(os.environ.get("PASS_MCP_ALLOWED_PATHS", "").strip())
 
 
 def _env_flag(name: str) -> bool:
@@ -151,3 +151,29 @@ def assert_safe_store_path(path: Path) -> None:
         current /= part
         if current.is_symlink():
             raise PathNotAllowed("symlinks are not allowed in password-store paths")
+
+
+def assert_subtree_allowed(subfolder: str | None) -> None:
+    """Recipient changes require a grant for the complete subtree, including new entries."""
+    base = store_path(subfolder or "")
+    assert_safe_store_path(base)
+    if allowlist_active():
+        granted = False
+        for pattern in _allowed_globs():
+            if pattern == "*":
+                granted = True
+            elif pattern.endswith("/*"):
+                prefix = pattern[:-2]
+                if not any(char in prefix for char in "*?[") and subfolder is not None:
+                    granted |= subfolder == prefix or subfolder.startswith(prefix + "/")
+        if not granted:
+            raise PathNotAllowed("operation requires permission for the complete subtree")
+    for directory, dirs, files in os.walk(base):
+        dirs[:] = [name for name in dirs if name != ".git"]
+        for leaf in [*dirs, *files]:
+            path = Path(directory) / leaf
+            assert_safe_store_path(path)
+            if path.suffix == ".gpg" and path.is_file():
+                name = path.relative_to(store_path()).as_posix()[:-4]
+                validate_pass_name(name)
+                assert_path_allowed(name)

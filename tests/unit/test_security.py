@@ -116,3 +116,9 @@ def test_env_flag_truthy(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
 def test_env_flag_falsy(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
     monkeypatch.setenv("PASS_MCP_ALLOW_WRITES", value)
     assert security.writes_enabled() is False
+
+
+def test_comma_only_allowlist_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PASS_MCP_ALLOWED_PATHS", " , , ")
+    assert security.allowlist_active()
+    assert not security.path_allowed("anything")

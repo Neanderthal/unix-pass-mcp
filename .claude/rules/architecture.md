@@ -243,3 +243,12 @@ within the store. Discovery and automatic unlock target selection skip links.
 Explicit unlock targets are validated before agent probes. Keep the local store
 under trusted ownership: these CLI checks do not sandbox concurrent filesystem
 changes by another process running as the same user.
+
+### Recipient administration scope
+
+`init` and `reencrypt` require permission for the entire affected subtree, including
+future entries whose recipients would change. With path scoping enabled, grant a
+literal subtree such as `web/*` (or an ancestor subtree). Root administration
+requires an unrestricted store or `*`. Empty-list recipient removal follows the
+same checks. Symlinked descendants are rejected before any mutation. A nonempty
+allowlist containing only separators denies all paths.

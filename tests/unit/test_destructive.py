@@ -263,3 +263,41 @@ def test_reencrypt_skips_comments_and_blanks(
 def test_destructive_tools_registered() -> None:
     names = {t.name for t in server.mcp._tool_manager.list_tools()}
     assert names >= {"init", "reencrypt"}
+
+
+@pytest.mark.parametrize("subfolder", [None, "personal"])
+@pytest.mark.parametrize("ids", [[], ["alice@example.com"]])
+def test_init_rejects_excluded_subtree_before_execution(
+    destructive_on: None,
+    stub_pass: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+    subfolder: str | None,
+    ids: list[str],
+) -> None:
+    from unix_pass_mcp.errors import PathNotAllowed
+
+    monkeypatch.setenv("PASS_MCP_ALLOWED_PATHS", "web/*")
+    with pytest.raises(PathNotAllowed):
+        server.init(ids, subfolder=subfolder, force=True)
+    assert stub_pass["calls"] == []
+
+
+def test_init_accepts_complete_subtree_grant(
+    destructive_on: None,
+    stub_pass: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PASS_MCP_ALLOWED_PATHS", "web/*")
+    server.init(["alice@example.com"], subfolder="web", force=True)
+    assert stub_pass["calls"][0]["args"] == ["init", "--path", "web", "alice@example.com"]
+
+
+def test_reencrypt_rejects_excluded_subtree_before_reading_recipients(
+    destructive_on: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unix_pass_mcp.errors import PathNotAllowed
+
+    monkeypatch.setenv("PASS_MCP_ALLOWED_PATHS", "web/*")
+    with pytest.raises(PathNotAllowed):
+        server.reencrypt("personal")
