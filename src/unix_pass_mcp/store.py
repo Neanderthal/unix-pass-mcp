@@ -90,8 +90,12 @@ def _walk_recipients(store_dir: Path) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     for dirpath, dirnames, filenames in os.walk(store_dir):
         # Don't descend into the git metadata or hidden extension dirs.
-        dirnames[:] = [d for d in dirnames if d not in {".git", ".extensions"}]
-        if ".gpg-id" in filenames:
+        dirnames[:] = [
+            d
+            for d in dirnames
+            if d not in {".git", ".extensions"} and not (Path(dirpath) / d).is_symlink()
+        ]
+        if ".gpg-id" in filenames and not (Path(dirpath) / ".gpg-id").is_symlink():
             relative = os.path.relpath(dirpath, store_dir)
             key = "" if relative == "." else relative.replace(os.sep, "/")
             out[key] = _read_gpg_id(Path(dirpath) / ".gpg-id")
@@ -260,6 +264,13 @@ def collect() -> StoreInfo:
     if "" not in recipients:
         warnings.append("no root .gpg-id found — store is uninitialized; run `pass init <gpg-id>`")
 
+    if security.allowlist_active():
+        visible_directories = set()
+        for name in list_names():
+            parts = name.split("/")[:-1]
+            visible_directories.update("/".join(parts[:i]) for i in range(len(parts) + 1))
+        recipients = {key: value for key, value in recipients.items() if key in visible_directories}
+
     signing_required, fingerprints = _signing_info(store_dir)
     is_git = (store_dir / ".git").is_dir()
     if is_git:
@@ -325,7 +336,9 @@ def list_names(subfolder: str | None = None) -> list[str]:
             if full.is_symlink():
                 continue
             rel = full.relative_to(base).as_posix()
-            out.append(rel[:-4])  # strip .gpg
+            name = rel[:-4]
+            if security.path_allowed(name):
+                out.append(name)
     return out
 
 

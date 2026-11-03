@@ -331,3 +331,11 @@ within the store. Discovery and automatic unlock target selection skip links.
 Explicit unlock targets are validated before agent probes. Keep the local store
 under trusted ownership: these CLI checks do not sandbox concurrent filesystem
 changes by another process running as the same user.
+
+### Discovery and git scope
+
+`list` and `find` omit excluded entries. Recipient discovery reports only ancestors
+of visible entries when path scoping is active. Remote URLs omit userinfo, query
+parameters, and fragments. Git tools operate on the whole repository and require
+unrestricted access (no path allowlist, or an explicit `*` grant); partial path
+grants cannot authorize git history or repository-wide network operations.

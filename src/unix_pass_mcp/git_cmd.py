@@ -19,12 +19,14 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
-from . import pass_cli, store
+from . import pass_cli, security, store
 from .errors import NotAGitRepo, PassError
 
 
 def assert_git_repo() -> None:
+    security.require_unrestricted_store()
     if not (store.resolve_store_dir() / ".git").exists():
         raise NotAGitRepo(
             "store is not a git repository; run `pass git init` in a real "
@@ -132,6 +134,7 @@ def remotes(store_dir: Path) -> list[dict[str, str]]:
     even if the agent gate hasn't been satisfied yet.
     """
     config = store_dir / ".git" / "config"
+    security.assert_safe_store_path(config)
     try:
         text = config.read_text(encoding="utf-8")
     except OSError:
@@ -148,7 +151,7 @@ def remotes(store_dir: Path) -> list[dict[str, str]]:
             # `url = <value>` or `url=<value>`
             match = re.match(r"url\s*=\s*(.+?)\s*$", line)
             if match:
-                out.append({"name": current_name, "url": match.group(1)})
+                out.append({"name": current_name, "url": redact_remote_url(match.group(1))})
     return out
 
 
@@ -183,3 +186,14 @@ def pull() -> NetworkResult:
 def push() -> NetworkResult:
     assert_git_repo()
     return _run_network(["push"])
+
+
+def redact_remote_url(url: str) -> str:
+    if "://" not in url:
+        return url
+    try:
+        parts = urlsplit(url)
+        host = parts.netloc.rsplit("@", 1)[-1]
+        return urlunsplit((parts.scheme, host, parts.path, "", ""))
+    except ValueError:
+        return "[invalid remote URL]"

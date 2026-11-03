@@ -90,3 +90,18 @@ def test_is_at_least_077_table() -> None:
     assert store._is_at_least_077("0177") is True  # extra setuid bit, group/other still 077
     assert store._is_at_least_077("022") is False
     assert store._is_at_least_077("000") is False
+
+
+def test_listing_and_recipients_respect_scope(
+    initialized_store: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ("web", "personal"):
+        folder = initialized_store / name
+        folder.mkdir()
+        (folder / "entry.gpg").write_bytes(b"x")
+        (folder / ".gpg-id").write_text(f"{name}@example.invalid\n")
+    monkeypatch.setenv("PASS_MCP_ALLOWED_PATHS", "web/*")
+    assert store.list_names() == ["web/entry"]
+    assert store.find_names("entry") == ["web/entry"]
+    assert store.list_names("personal") == []
+    assert "personal" not in store.collect().recipients_by_subdir

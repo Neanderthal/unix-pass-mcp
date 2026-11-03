@@ -177,3 +177,8 @@ def assert_subtree_allowed(subfolder: str | None) -> None:
                 name = path.relative_to(store_path()).as_posix()[:-4]
                 validate_pass_name(name)
                 assert_path_allowed(name)
+
+
+def require_unrestricted_store() -> None:
+    if allowlist_active() and "*" not in _allowed_globs():
+        raise PathNotAllowed("git operations require unrestricted store access")

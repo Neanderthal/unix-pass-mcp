@@ -90,11 +90,13 @@ def test_log_full_hash() -> None:
 # ── remotes parsing ──────────────────────────────────────────────────────────
 
 
-def test_remotes_no_git_dir(tmp_path: Path) -> None:
+def test_remotes_no_git_dir(initialized_store: Path) -> None:
+    tmp_path = initialized_store
     assert git_cmd.remotes(tmp_path) == []
 
 
-def test_remotes_no_remotes(tmp_path: Path) -> None:
+def test_remotes_no_remotes(initialized_store: Path) -> None:
+    tmp_path = initialized_store
     git = tmp_path / ".git"
     git.mkdir()
     (git / "config").write_text(
@@ -104,7 +106,8 @@ def test_remotes_no_remotes(tmp_path: Path) -> None:
     assert git_cmd.remotes(tmp_path) == []
 
 
-def test_remotes_single(tmp_path: Path) -> None:
+def test_remotes_single(initialized_store: Path) -> None:
+    tmp_path = initialized_store
     git = tmp_path / ".git"
     git.mkdir()
     (git / "config").write_text(
@@ -119,7 +122,8 @@ def test_remotes_single(tmp_path: Path) -> None:
     ]
 
 
-def test_remotes_multiple(tmp_path: Path) -> None:
+def test_remotes_multiple(initialized_store: Path) -> None:
+    tmp_path = initialized_store
     git = tmp_path / ".git"
     git.mkdir()
     (git / "config").write_text(
@@ -133,7 +137,8 @@ def test_remotes_multiple(tmp_path: Path) -> None:
     assert {r["name"] for r in remotes} == {"origin", "backup"}
 
 
-def test_remotes_url_without_spaces(tmp_path: Path) -> None:
+def test_remotes_url_without_spaces(initialized_store: Path) -> None:
+    tmp_path = initialized_store
     git = tmp_path / ".git"
     git.mkdir()
     (git / "config").write_text(
@@ -160,3 +165,24 @@ def test_assert_git_repo_raises_when_missing(initialized_store: Path) -> None:
 
     with pytest.raises(NotAGitRepo):
         git_cmd.assert_git_repo()
+
+
+def test_remote_urls_redact_credentials_and_query_tokens() -> None:
+    assert (
+        git_cmd.redact_remote_url(
+            "https://alice:synthetic-secret@example.invalid/store.git?token=synthetic#secret"
+        )
+        == "https://example.invalid/store.git"
+    )
+    assert git_cmd.redact_remote_url("git@example.invalid:u/store.git") == (
+        "git@example.invalid:u/store.git"
+    )
+
+
+def test_git_operations_refuse_partial_path_scope(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unix_pass_mcp.errors import PathNotAllowed
+
+    monkeypatch.setenv("PASS_MCP_ALLOWED_PATHS", "web/*")
+    for operation in (git_cmd.status, git_cmd.log, git_cmd.pull, git_cmd.push):
+        with pytest.raises(PathNotAllowed):
+            operation()

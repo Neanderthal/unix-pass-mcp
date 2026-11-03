@@ -148,3 +148,11 @@ Directory `cp`/`mv` require complete subtree grants for the source and effective
 destination. Granting a directory name alone does not grant its descendants.
 When the destination already exists as a directory, authorization checks the
 resulting child path. Existing overwrite protection still requires `force=true`.
+
+### Discovery and git scope
+
+`list` and `find` omit excluded entries. Recipient discovery reports only ancestors
+of visible entries when path scoping is active. Remote URLs omit userinfo, query
+parameters, and fragments. Git tools operate on the whole repository and require
+unrestricted access (no path allowlist, or an explicit `*` grant); partial path
+grants cannot authorize git history or repository-wide network operations.
