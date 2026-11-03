@@ -5,7 +5,7 @@ agents that branch on result shapes.
 
 ---
 
-## Tools (22 total)
+## Tools (24 total)
 
 ### Read-only
 
@@ -17,7 +17,7 @@ agents that branch on result shapes.
 | `show` | `name`, `line=1` | Decrypt one line (default = password). **sensitive**. |
 | `show_field` | `name`, `field` | Decrypt one `Key: value` field (case-insensitive). **sensitive**. |
 | `show_metadata` | `name` | Entry shape only — never returns the password value. |
-| `grep` | `pattern`, `confirm_decrypt_all=false`, `case_insensitive=false` | Decrypts every entry. **sensitive**. Refuses without confirm flag. |
+| `grep` | `pattern`, `confirm_decrypt_all=false`, `case_insensitive=false` | Decrypts permitted entries. **sensitive**. Refuses without confirm flag. |
 | `unlock_agent` | `target?` | Pop desktop dialog → loopback gpg → warm agent cache. Optional `target` is a pass-name to decrypt against (validated + path-allowlist-checked); without it, picks the smallest in-scope entry. |
 | `otp` | `name` | Compute current TOTP code + `seconds_remaining`. **sensitive**. |
 | `otp_uri` | `name` | Return raw `otpauth://` URI. **sensitive**. |
@@ -100,7 +100,7 @@ Every `PassError` subclass carries a stable `code` field. Branch on this, not on
 | Var | Default | Effect |
 |---|---|---|
 | `PASS_MCP_ALLOW_WRITES` | unset | Required for any mutating tool. |
-| `PASS_MCP_ALLOW_DESTRUCTIVE` | unset | Required for `rm`/`init`/`reencrypt` (M3b+). |
+| `PASS_MCP_ALLOW_DESTRUCTIVE` | unset | Required for `init`/`reencrypt`. |
 | `PASS_MCP_ALLOW_NETWORK` | unset | Required for `git_pull`/`git_push`. |
 | `PASS_MCP_ALLOW_UNSAFE` | unset | Bypass strict startup checks (world-readable store, weak umask). Don't. |
 | `PASS_MCP_ALLOWED_PATHS` | unset (= all) | Comma-separated fnmatch globs scoping accessible pass-names. |
@@ -182,3 +182,11 @@ operation budgets (search, key administration, and network operations) override 
 Git status uses NUL-delimited porcelain v2 records. Rename records include
 `original_path`; rename scores and merge-stage metadata are not included in
 `path`. Filenames containing spaces, tabs, or newlines remain intact.
+
+### Output schemas
+
+All tools publish explicit structured output schemas from
+`src/unix_pass_mcp/schemas.py`. Successful responses are validated by the SDK and
+include matching JSON text for older hosts. Errors use the separate structured
+error envelope and `isError: true`. Protocol tests cover schemas, sensitive result
+classification, error codes, and legacy/modern stdio behavior.

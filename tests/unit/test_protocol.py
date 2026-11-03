@@ -67,3 +67,31 @@ async def test_stdio_server_supports_both_protocol_eras(
         result = await client.call_tool("list", {})
         assert not result.is_error
         assert result.structured_content["names"] == ["web/site"]
+
+
+async def test_all_tools_publish_explicit_output_schemas_and_safety_hints() -> None:
+    tools = {tool.name: tool for tool in await server.mcp.list_tools()}
+    assert len(tools) == 24
+    assert all(tool.output_schema.get("properties") for tool in tools.values())
+    assert tools["show"].output_schema["properties"]["value"]["type"] == "string"
+    assert tools["insert"].annotations.destructive_hint is True
+    assert tools["show"].annotations.open_world_hint is False
+    assert tools["git_push"].annotations.open_world_hint is True
+    assert tools["set_field"].meta["sensitive"] is True
+    assert tools["unset_field"].meta["sensitive"] is True
+
+
+@pytest.mark.parametrize("mode", ["legacy", "2026-07-28"])
+async def test_metadata_wire_contract_never_contains_values(
+    monkeypatch: pytest.MonkeyPatch, mode: str
+) -> None:
+    from unix_pass_mcp import fields
+
+    monkeypatch.setattr(
+        server, "_decrypt", Mock(return_value=fields.parse("password\nToken: synthetic-secret\n"))
+    )
+    async with Client(server.mcp, mode=mode) as client:
+        result = await client.call_tool("show_metadata", {"name": "site"})
+        assert not result.is_error
+        assert result.structured_content["field_names"] == ["Token"]
+        assert "synthetic-secret" not in str(result)

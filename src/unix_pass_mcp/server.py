@@ -1,7 +1,6 @@
-"""FastMCP server entry point for unix-pass-mcp.
+"""MCP server entry point for unix-pass-mcp.
 
-Tool surface defined in `.claude/rules/architecture.md` §3. M1 ships every
-read-only tool. Write/destructive tools land in M2/M3.
+Tool contracts and security boundaries are documented in `.claude/rules/`.
 
 Convention for handlers:
     1. validate inputs (security.validate_pass_name / validate_subfolder)
@@ -30,7 +29,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import ValidationError
 
-from . import agent, audit, fields, git_cmd, otp, pass_cli, security, store
+from . import agent, audit, fields, git_cmd, otp, pass_cli, schemas, security, store
 from .errors import AgentUnavailable, AlreadyExists, NotFound, PassError
 
 
@@ -155,7 +154,7 @@ def _decrypt(name: str) -> fields.ParsedEntry:
     ),
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False),
 )
-def store_info() -> dict[str, Any]:
+def store_info() -> schemas.StoreResult:
     info = store.collect()
     return asdict(info)
 
@@ -168,7 +167,7 @@ def store_info() -> dict[str, Any]:
     ),
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False),
 )
-def list_entries(subfolder: str | None = None) -> dict[str, Any]:
+def list_entries(subfolder: str | None = None) -> schemas.NamesResult:
     sub = security.validate_subfolder(subfolder)
     names = store.list_names(sub)
     audit.log("list", name=sub, count=len(names))
@@ -183,7 +182,7 @@ def list_entries(subfolder: str | None = None) -> dict[str, Any]:
     ),
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False),
 )
-def find_entries(query: str, subfolder: str | None = None) -> dict[str, Any]:
+def find_entries(query: str, subfolder: str | None = None) -> schemas.NamesResult:
     if not isinstance(query, str) or not query:
         return {"names": [], "count": 0, "query": query}
     sub = security.validate_subfolder(subfolder)
@@ -202,7 +201,7 @@ def find_entries(query: str, subfolder: str | None = None) -> dict[str, Any]:
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False),
     meta={"sensitive": True},
 )
-def show(name: str, line: int = 1) -> dict[str, Any]:
+def show(name: str, line: int = 1) -> schemas.ShowResult:
     if not isinstance(line, int) or line < 1:
         raise PassError("`line` must be a positive integer", code="invalid_argument")
     try:
@@ -227,7 +226,7 @@ def show(name: str, line: int = 1) -> dict[str, Any]:
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False),
     meta={"sensitive": True},
 )
-def show_field(name: str, field: str) -> dict[str, Any]:
+def show_field(name: str, field: str) -> schemas.FieldResult:
     if not isinstance(field, str) or not field:
         raise PassError("`field` must be a non-empty string", code="invalid_argument")
     try:
@@ -259,7 +258,7 @@ def show_field(name: str, field: str) -> dict[str, Any]:
     ),
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True),
 )
-def unlock_agent(target: str | None = None) -> dict[str, object]:
+def unlock_agent(target: str | None = None) -> schemas.UnlockResult:
     target_path: Path | None = None
     if target is not None:
         security.validate_pass_name(target)
@@ -292,7 +291,7 @@ def unlock_agent(target: str | None = None) -> dict[str, object]:
     ),
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False),
 )
-def show_metadata(name: str) -> dict[str, Any]:
+def show_metadata(name: str) -> schemas.MetadataResult:
     try:
         entry = _decrypt(name)
         view = fields.metadata_view(entry)
@@ -357,7 +356,7 @@ def _insert_via_stdin(name: str, body: str, *, multiline: bool, force: bool) -> 
     ),
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False),
 )
-def insert(name: str, password: str, force: bool = False) -> dict[str, Any]:
+def insert(name: str, password: str, force: bool = False) -> schemas.WriteResult:
     security.require_writes()
     security.validate_pass_name(name)
     security.assert_path_allowed(name)
@@ -381,7 +380,7 @@ def insert(name: str, password: str, force: bool = False) -> dict[str, Any]:
     ),
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False),
 )
-def insert_multiline(name: str, body: str, force: bool = False) -> dict[str, Any]:
+def insert_multiline(name: str, body: str, force: bool = False) -> schemas.WriteResult:
     security.require_writes()
     security.validate_pass_name(name)
     security.assert_path_allowed(name)
@@ -410,7 +409,7 @@ def insert_multiline(name: str, body: str, force: bool = False) -> dict[str, Any
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True),
     meta={"sensitive": True},
 )
-def set_field(name: str, field: str, value: str, simulate: bool = False) -> dict[str, Any]:
+def set_field(name: str, field: str, value: str, simulate: bool = False) -> schemas.FieldEditResult:
     security.require_writes()
     if not isinstance(field, str) or not field:
         raise PassError("`field` must be a non-empty string", code="invalid_argument")
@@ -454,7 +453,7 @@ def set_field(name: str, field: str, value: str, simulate: bool = False) -> dict
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True),
     meta={"sensitive": True},
 )
-def unset_field(name: str, field: str, simulate: bool = False) -> dict[str, Any]:
+def unset_field(name: str, field: str, simulate: bool = False) -> schemas.FieldEditResult:
     security.require_writes()
     if not isinstance(field, str) or not field:
         raise PassError("`field` must be a non-empty string", code="invalid_argument")
@@ -506,7 +505,7 @@ def generate(
     no_symbols: bool = False,
     in_place: bool = False,
     force: bool = False,
-) -> dict[str, Any]:
+) -> schemas.GenerateResult:
     security.require_writes()
     security.validate_pass_name(name)
     security.assert_path_allowed(name)
@@ -564,7 +563,7 @@ def generate(
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True),
     meta={"sensitive": True},
 )
-def otp_tool(name: str) -> dict[str, Any]:
+def otp_tool(name: str) -> schemas.OtpResult:
     try:
         entry = _decrypt(name)
         uri = entry.get_otpauth_uri()
@@ -601,7 +600,7 @@ def otp_tool(name: str) -> dict[str, Any]:
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False),
     meta={"sensitive": True},
 )
-def otp_uri(name: str) -> dict[str, Any]:
+def otp_uri(name: str) -> schemas.OtpUriResult:
     try:
         entry = _decrypt(name)
         uri = entry.get_otpauth_uri()
@@ -625,7 +624,7 @@ def otp_uri(name: str) -> dict[str, Any]:
     ),
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True),
 )
-def otp_set(name: str, uri: str) -> dict[str, Any]:
+def otp_set(name: str, uri: str) -> schemas.WriteResult:
     security.require_writes()
     if not isinstance(uri, str) or not uri:
         raise PassError("`uri` must be a non-empty string", code="invalid_argument")
@@ -691,7 +690,7 @@ def _move_or_copy(action: str, src: str, dst: str, *, force: bool) -> dict[str, 
     ),
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False),
 )
-def mv(src: str, dst: str, force: bool = False) -> dict[str, Any]:
+def mv(src: str, dst: str, force: bool = False) -> schemas.MoveResult:
     return _move_or_copy("mv", src, dst, force=force)
 
 
@@ -704,7 +703,7 @@ def mv(src: str, dst: str, force: bool = False) -> dict[str, Any]:
     ),
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False),
 )
-def cp(src: str, dst: str, force: bool = False) -> dict[str, Any]:
+def cp(src: str, dst: str, force: bool = False) -> schemas.MoveResult:
     return _move_or_copy("cp", src, dst, force=force)
 
 
@@ -725,7 +724,7 @@ def cp(src: str, dst: str, force: bool = False) -> dict[str, Any]:
 )
 def grep(
     pattern: str, confirm_decrypt_all: bool = False, case_insensitive: bool = False
-) -> dict[str, Any]:
+) -> schemas.SearchResult:
     if not isinstance(pattern, str) or not pattern:
         raise PassError("`pattern` must be a non-empty string", code="invalid_argument")
     if len(pattern) > 256:
@@ -790,7 +789,7 @@ def grep(
     ),
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True),
 )
-def git_status() -> dict[str, Any]:
+def git_status() -> schemas.GitStatusResult:
     try:
         info = git_cmd.status()
         audit.log("git_status", clean=info.clean, ahead=info.ahead, behind=info.behind)
@@ -808,7 +807,7 @@ def git_status() -> dict[str, Any]:
     ),
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True),
 )
-def git_log(limit: int = 20) -> dict[str, Any]:
+def git_log(limit: int = 20) -> schemas.GitLogResult:
     try:
         commits = git_cmd.log(limit=limit)
         audit.log("git_log", count=len(commits))
@@ -829,7 +828,7 @@ def git_log(limit: int = 20) -> dict[str, Any]:
     ),
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False),
 )
-def git_pull() -> dict[str, Any]:
+def git_pull() -> schemas.NetworkResult:
     security.require_network()
     try:
         result = git_cmd.pull()
@@ -848,7 +847,7 @@ def git_pull() -> dict[str, Any]:
     ),
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True),
 )
-def git_push() -> dict[str, Any]:
+def git_push() -> schemas.NetworkResult:
     security.require_network()
     try:
         result = git_cmd.push()
@@ -946,7 +945,9 @@ def _read_subdir_gpg_ids(subfolder: str | None) -> list[str]:
     ),
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False),
 )
-def init(gpg_ids: list[str], subfolder: str | None = None, force: bool = False) -> dict[str, Any]:
+def init(
+    gpg_ids: list[str], subfolder: str | None = None, force: bool = False
+) -> schemas.RecipientResult:
     security.require_destructive()
     sub = security.validate_subfolder(subfolder)
     security.assert_subtree_allowed(sub)
@@ -1010,7 +1011,7 @@ def init(gpg_ids: list[str], subfolder: str | None = None, force: bool = False) 
     ),
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True),
 )
-def reencrypt(subfolder: str | None = None) -> dict[str, Any]:
+def reencrypt(subfolder: str | None = None) -> schemas.RecipientResult:
     security.require_destructive()
     sub = security.validate_subfolder(subfolder)
     security.assert_subtree_allowed(sub)
