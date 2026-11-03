@@ -286,6 +286,8 @@ Standard `pass` env vars are passed through (`PASSWORD_STORE_DIR`, `PASSWORD_STO
 | **Stdin isolation.** | Every subprocess runs with `stdin=DEVNULL` unless the caller is actively piping content. Protects MCP's stdio JSON-RPC framing from accidental child-process reads. |
 | **Strict startup.** | Refuses to start if `PASSWORD_STORE_UMASK` is weaker than `077` or the store dir is world-readable. Bypass with `PASS_MCP_ALLOW_UNSAFE=1` (don't). |
 
+The server instructions tell the model to treat returned secrets as confidential and never repeat them in responses, summaries, logs, or unrelated tool calls. This is guidance for the model, not a technical logging boundary: an MCP client may still store raw tool results in its conversation transcript. Review and configure the host's transcript and logging policy accordingly.
+
 ---
 
 ## Operational behavior

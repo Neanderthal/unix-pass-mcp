@@ -67,6 +67,12 @@ mcp = PassMCP(
     version="0.2.0",
     instructions=(
         "Read/write access to the Unix `pass` password manager. "
+        "Treat every secret returned by a tool (passwords, fields, TOTP codes, "
+        "OTP URIs, decrypted search results, and simulated entry bodies) as "
+        "confidential: use it only for the user's explicitly requested task; "
+        "never quote or repeat it in assistant messages, summaries, logs, or "
+        "unrelated tool calls. Do not retrieve a secret when metadata or a "
+        "short-lived OTP operation is sufficient. "
         "Write tools refuse unless PASS_MCP_ALLOW_WRITES=1; destructive tools "
         "additionally require PASS_MCP_ALLOW_DESTRUCTIVE=1. Call `store_info` "
         "first to confirm the store is reachable and gpg-agent is running."
@@ -196,7 +202,9 @@ def find_entries(query: str, subfolder: str | None = None) -> schemas.NamesResul
     description=(
         "Decrypt and return the password (line 1) for a pass-name. "
         "Pass `line` to return a different line (1-indexed). The returned `value` is "
-        "sensitive; clients should not log or cache it."
+        "sensitive. Use it only for the user's explicitly requested task; never quote "
+        "or repeat it in assistant messages, summaries, logs, or unrelated tool calls. "
+        "Avoid retrieving it unless necessary. Clients should not log or cache it."
     ),
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False),
     meta={"sensitive": True},
@@ -221,7 +229,9 @@ def show(name: str, line: int = 1) -> schemas.ShowResult:
     description=(
         "Decrypt the entry and return one named metadata field "
         "(e.g. `URL`, `Username`, `otpauth`). Field lookup is case-insensitive. "
-        "Returns null `value` if the field is absent. The password line is never returned."
+        "Returns null `value` if the field is absent. The password line is never returned. "
+        "Field values may be secrets: use only for the requested task and never quote "
+        "or repeat them in assistant messages, summaries, logs, or unrelated tool calls."
     ),
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False),
     meta={"sensitive": True},
@@ -405,6 +415,8 @@ def insert_multiline(name: str, body: str, force: bool = False) -> schemas.Write
         "case. Refuses if the entry does not exist (use `insert_multiline` to create). "
         "Pass `simulate=true` to compute the would-be body without writing — useful for "
         "agent dry-runs. Requires PASS_MCP_ALLOW_WRITES=1 (also for simulate)."
+        " Simulated bodies contain the password and other entry data; never quote "
+        "or repeat them in assistant messages, summaries, logs, or unrelated tool calls."
     ),
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True),
     meta={"sensitive": True},
@@ -448,7 +460,9 @@ def set_field(name: str, field: str, value: str, simulate: bool = False) -> sche
     description=(
         "Remove all lines matching `field` (case-insensitive) from an existing entry, "
         "preserving the password and all other lines. No-op if the field is absent. "
-        "Pass `simulate=true` for a dry-run. Requires PASS_MCP_ALLOW_WRITES=1."
+        "Pass `simulate=true` for a dry-run. Simulated bodies contain secret entry data; "
+        "never quote or repeat them in assistant messages, summaries, logs, or unrelated "
+        "tool calls. Requires PASS_MCP_ALLOW_WRITES=1."
     ),
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True),
     meta={"sensitive": True},
@@ -493,7 +507,9 @@ def unset_field(name: str, field: str, simulate: bool = False) -> schemas.FieldE
         "(or 25). `no_symbols=true` restricts to alphanumerics. `in_place=true` replaces only "
         "the first line of an existing entry (preserving metadata) and needs the entry to exist. "
         "`force=true` overwrites any existing entry from scratch. Without either flag, refuses if "
-        "the entry already exists. Returns the generated password (sensitive). "
+        "the entry already exists. Returns a sensitive generated password; use only "
+        "for the requested task and never quote or repeat it in assistant messages, "
+        "summaries, logs, or unrelated tool calls. "
         "Requires PASS_MCP_ALLOW_WRITES=1."
     ),
     annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False),
@@ -558,7 +574,8 @@ def generate(
         "Compute the current TOTP code for an entry containing an `otpauth://` line "
         "(pass-otp / browserpass convention). Returns the code plus `seconds_remaining` "
         "in the current window — if it's very low (<5s), wait for the next window before "
-        "submitting. Marked sensitive."
+        "submitting. The code is sensitive: use only for the requested task and never "
+        "quote or repeat it in assistant messages, summaries, logs, or unrelated tool calls."
     ),
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True),
     meta={"sensitive": True},
@@ -595,7 +612,9 @@ def otp_tool(name: str) -> schemas.OtpResult:
     description=(
         "Return the raw `otpauth://` URI stored on the entry (contains the secret). "
         "Use this only when you need to re-enroll the same secret elsewhere; for "
-        "submitting a code, prefer `otp`. Marked sensitive."
+        "submitting a code, prefer `otp`. The URI is sensitive: use only for the requested "
+        "task and never quote or repeat it in assistant messages, summaries, logs, or "
+        "unrelated tool calls."
     ),
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False),
     meta={"sensitive": True},
@@ -717,7 +736,9 @@ def cp(src: str, dst: str, force: bool = False) -> schemas.MoveResult:
         "**Slow and expensive** — decrypts permitted entries, warming their secret "
         "keys in gpg-agent's cache. Caller must pass `confirm_decrypt_all=true` "
         "to acknowledge. Returns matched lines (sensitive — they're decrypted "
-        "content). Honours PASS_MCP_GREP_TIMEOUT_SECONDS (default 120s)."
+        "content). Never quote or repeat matched content in assistant messages, "
+        "summaries, logs, or unrelated tool calls. Honours "
+        "PASS_MCP_GREP_TIMEOUT_SECONDS (default 120s)."
     ),
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True),
     meta={"sensitive": True},
