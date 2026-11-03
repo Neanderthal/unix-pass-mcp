@@ -277,3 +277,8 @@ returns field values, passwords, free text, or OTP URIs. This replaces the forme
 Both field-edit tools advertise sensitive output because simulations include the
 complete decrypted before/after bodies. Custom sensitive metadata is a host hint,
 not a protocol guarantee against logging or caching. Search queries are not audited.
+
+### OTP-only entries
+
+OTP reads, replacement, and removal handle URIs stored on line one. Replacements
+remove stale duplicate URI lines while preserving ordinary passwords and notes.

@@ -139,3 +139,22 @@ def test_set_field_rejects_injected_or_invalid_keys(key: str) -> None:
     with pytest.raises(ValueError, match="invalid field key"):
         entry.set_field(key, "synthetic")
     assert fields.serialize(entry) == "password\nNote: keep\n"
+
+
+def test_otp_only_entry_rotates_effective_uri_and_removes_stale_duplicates() -> None:
+    old = "otpauth://totp/demo?secret=JBSWY3DPEHPK3PXP"
+    new = "otpauth://totp/demo?secret=GEZDGNBVGY3TQOJQ"
+    entry = fields.parse(f"{old}\nNote: keep\n{old}\n")
+    assert entry.set_otpauth_uri(new) is True
+    assert entry.password == new
+    assert entry.get_otpauth_uri() == new
+    assert entry.lines == ["Note: keep"]
+    assert entry.unset_otpauth_uri() is True
+    assert entry.get_otpauth_uri() is None
+
+
+def test_otp_metadata_update_removes_duplicate_uris() -> None:
+    entry = fields.parse("password\notpauth://old\nNote: keep\notpauth://stale\n")
+    assert entry.set_otpauth_uri("otpauth://new") is True
+    assert entry.lines == ["otpauth://new", "Note: keep"]
+    assert entry.password == "password"

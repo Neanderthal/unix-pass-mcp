@@ -89,18 +89,32 @@ class ParsedEntry:
             raise ValueError("otpauth URI must not contain newlines")
         if not _OTPAUTH_LINE.match(uri):
             raise ValueError("otpauth URI must start with 'otpauth://'")
-        for idx, line in enumerate(self.lines):
+        password_is_uri = bool(_OTPAUTH_LINE.match(self.password))
+        replaced = password_is_uri or any(_OTPAUTH_LINE.match(line) for line in self.lines)
+        if password_is_uri:
+            self.password = uri
+        kept = []
+        inserted = password_is_uri
+        for line in self.lines:
             if _OTPAUTH_LINE.match(line):
-                self.lines[idx] = uri
-                return True
-        self.lines.append(uri)
-        return False
+                if not inserted:
+                    kept.append(uri)
+                    inserted = True
+            else:
+                kept.append(line)
+        if not inserted:
+            kept.append(uri)
+        self.lines = kept
+        return replaced
 
     def unset_otpauth_uri(self) -> bool:
-        """Remove all `otpauth://` lines. Returns True if any removed."""
+        """Remove all OTP URIs, including an OTP-only first line."""
+        password_is_uri = bool(_OTPAUTH_LINE.match(self.password))
+        if password_is_uri:
+            self.password = ""
         before = len(self.lines)
         self.lines = [line for line in self.lines if not _OTPAUTH_LINE.match(line)]
-        return len(self.lines) < before
+        return password_is_uri or len(self.lines) < before
 
     def unset_field(self, key: str) -> bool:
         """Remove *all* lines matching `key` (case-insensitive). Returns True if any removed."""

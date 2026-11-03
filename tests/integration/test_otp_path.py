@@ -116,3 +116,12 @@ def test_otp_compatible_with_pass_otp_extension(real_store: Path) -> None:
     # Codes can differ by one window if we cross a 30s boundary between calls;
     # accept that case.
     assert server_result["code"] == extension_code or server_result["seconds_remaining"] <= 2
+
+
+def test_otp_only_entry_rotates_secret(real_store: Path) -> None:
+    old = "otpauth://totp/demo?secret=JBSWY3DPEHPK3PXP"
+    new = "otpauth://totp/demo?secret=GEZDGNBVGY3TQOJQ"
+    server.insert("otp-only", old)
+    result = server.otp_set("otp-only", new)
+    assert result["replaced"] is True
+    assert server.otp_uri("otp-only")["uri"] == new
