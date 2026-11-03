@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import os
 import re
+import time
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -620,57 +621,11 @@ def cp(src: str, dst: str, force: bool = False) -> dict[str, Any]:
 # ── grep (slow, opt-in) ──────────────────────────────────────────────────────
 
 
-# `pass grep` (see /usr/bin/pass cmd_grep) always emits header lines via
-#     printf "\e[94m%s\e[1m%s\e[0m:\n" "<dir/>" "<leaf>"
-# i.e. ANSI-coloured "blue dir, bold leaf, reset, colon, newline". It also
-# pipes the body through `grep --color=always`, which wraps matched substrings
-# in further escape sequences. We can't disable either: the colour flags are
-# hard-coded in the pass shell script. So:
-#   * recognise the colour envelope as the header marker (deterministic — content
-#     lines never start with \e[94m followed by \e[0m:),
-#   * strip ANSI from content lines before handing them back to the agent,
-#   * also accept the bare "<name>:" form so tests/fixtures don't have to embed
-#     escape sequences.
-_ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
-_COLOR_HEADER_RE = re.compile(r"^\x1b\[94m(.*?)\x1b\[1m(.*?)\x1b\[0m:$")
-_BARE_HEADER_RE = re.compile(r"^([A-Za-z0-9._@\-][A-Za-z0-9._@/\-]*):$")
-
-
-def _parse_grep_output(text: str) -> list[dict[str, str]]:
-    """Parse `pass grep` stdout into [{name, line}, ...].
-
-    pass-grep output structure:
-        <ANSI><dir/><ANSI><leaf><ANSI>:
-        <matched line, possibly with ANSI escapes from grep --color=always>
-        [more matched lines...]
-        <next header>
-        ...
-    """
-    out: list[dict[str, str]] = []
-    current: str | None = None
-    for raw in text.splitlines():
-        if not raw:
-            continue
-        color_match = _COLOR_HEADER_RE.match(raw)
-        if color_match:
-            current = color_match.group(1) + color_match.group(2)
-            continue
-        bare_match = _BARE_HEADER_RE.match(raw)
-        if bare_match and current != bare_match.group(1):
-            # Bare-form header. The `current` guard avoids promoting a content
-            # line that happens to be a duplicate of the most recent header.
-            current = bare_match.group(1)
-            continue
-        if current is not None:
-            out.append({"name": current, "line": _ANSI_RE.sub("", raw)})
-    return out
-
-
 @mcp.tool(
     name="grep",
     description=(
-        "Search inside the decrypted body of every entry for a regex pattern. "
-        "**Slow and expensive** — decrypts the entire store, warming many secret "
+        "Search inside permitted entries for a basic regular expression pattern. "
+        "**Slow and expensive** — decrypts permitted entries, warming their secret "
         "keys in gpg-agent's cache. Caller must pass `confirm_decrypt_all=true` "
         "to acknowledge. Returns matched lines (sensitive — they're decrypted "
         "content). Honours PASS_MCP_GREP_TIMEOUT_SECONDS (default 120s)."
@@ -687,42 +642,44 @@ def grep(
         raise PassError("`pattern` longer than 256 chars", code="invalid_argument")
     if not confirm_decrypt_all:
         raise PassError(
-            "grep decrypts every entry in the store. Pass confirm_decrypt_all=true "
+            "grep decrypts every permitted entry. Pass confirm_decrypt_all=true "
             "to acknowledge the cost (gpg-agent will cache secret keys for entries "
             "you might not have intended to access).",
             code="confirmation_required",
         )
-    _require_agent_if_configured()
-    timeout = float(os.environ.get("PASS_MCP_GREP_TIMEOUT_SECONDS", "120"))
-    args: list[str] = ["grep"]
-    if case_insensitive:
-        args.append("-i")
-    args.append(pattern)
+    timeout = pass_cli.configured_timeout("PASS_MCP_GREP_TIMEOUT_SECONDS", default=120.0)
+    deadline = time.monotonic() + timeout
+
+    def remaining() -> float:
+        seconds = deadline - time.monotonic()
+        if seconds <= 0:
+            from .errors import Timeout
+
+            raise Timeout("grep exceeded its total time budget")
+        return seconds
+
     try:
-        # Force no color so our parser doesn't see ANSI escapes.
-        result = pass_cli.run_or_raise(args, timeout=timeout)
-        raw_matches = _parse_grep_output(result.stdout)
-        # Honour PASS_MCP_ALLOWED_PATHS even though `pass grep` itself ignores
-        # it. Without this, an LLM scoped to `web/*` could call grep and read
-        # decrypted lines from `personal/banking/*`.
-        if security.allowlist_active():
-            matches = [m for m in raw_matches if security.path_allowed(m["name"])]
-            redacted_entries = len({m["name"] for m in raw_matches} - {m["name"] for m in matches})
-        else:
-            matches = raw_matches
-            redacted_entries = 0
-        audit.log(
-            "grep",
-            pattern_len=len(pattern),
-            match_count=len(matches),
-            redacted_entries=redacted_entries,
-        )
+        # Validate the regex before decrypting anything. User input is always an operand.
+        pass_cli.grep_lines("", pattern, case_insensitive=case_insensitive, timeout=remaining())
+        names = [name for name in store.list_names() if security.path_allowed(name)]
+        if names:
+            _require_agent_if_configured()
+        matches = []
+        for name in names:
+            security.validate_pass_name(name)
+            security.assert_path_allowed(name)
+            result = pass_cli.run_or_raise(["show", name], timeout=remaining())
+            lines = pass_cli.grep_lines(
+                result.stdout, pattern, case_insensitive=case_insensitive, timeout=remaining()
+            )
+            matches.extend({"name": name, "line": line} for line in lines)
+        audit.log("grep", pattern_len=len(pattern), match_count=len(matches))
         return {
             "matches": matches,
             "count": len(matches),
             "pattern": pattern,
             "case_insensitive": case_insensitive,
-            "redacted_entries": redacted_entries,
+            "redacted_entries": 0,
             "sensitive": True,
         }
     except PassError as exc:

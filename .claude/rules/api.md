@@ -106,7 +106,7 @@ Every `PassError` subclass carries a stable `code` field. Branch on this, not on
 | `PASS_MCP_ALLOWED_PATHS` | unset (= all) | Comma-separated fnmatch globs scoping accessible pass-names. |
 | `PASS_MCP_REQUIRE_AGENT` | `1` | Refuse to decrypt if gpg-agent unreachable. Set to `0` for batch ops after `unlock_agent`. |
 | `PASS_MCP_AUDIT_LOG` | `~/.local/state/unix-pass-mcp/audit.log` | JSONL action log. Empty string = disable. |
-| `PASS_MCP_GREP_TIMEOUT_SECONDS` | `120` | Per-call timeout for `grep` (decrypts whole store). |
+| `PASS_MCP_GREP_TIMEOUT_SECONDS` | `120` | Per-call timeout for `grep` (decrypts permitted entries). |
 
 ### Pass-through (read by `pass` itself)
 
@@ -123,3 +123,12 @@ Explicitly **not** propagated:
 Tools whose return values contain decrypted secrets carry `meta.sensitive = true` in their MCP tool annotation **and** include `"sensitive": true` in the result body. MCP hosts that respect annotations should refuse to log/cache these. Agent rule: don't include sensitive return values in tool calls or responses other than the immediate consumer (e.g. the browser fill).
 
 Sensitive tools: `show`, `show_field`, `generate`, `otp`, `otp_uri`, `grep`, plus `set_field`/`unset_field` when `simulate=true` (the `before`/`after` body fields contain the password line).
+
+### Scoped search
+
+`grep` selects allowed entry names before decryption, decrypts each separately, and
+searches its body with a basic regular expression. Header-like content never changes
+the entry name. Patterns are operands, including those starting with `-`; invalid
+patterns fail before decryption. `PASS_MCP_GREP_TIMEOUT_SECONDS` is a positive,
+finite total budget for the entire search. `redacted_entries` remains zero because
+excluded entries are never searched.

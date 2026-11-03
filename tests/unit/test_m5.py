@@ -54,83 +54,64 @@ def test_grep_refuses_without_confirmation(stub_pass: dict[str, Any]) -> None:
     assert stub_pass["calls"] == []
 
 
-def test_grep_runs_with_confirmation(stub_pass: dict[str, Any]) -> None:
-    stub_pass["responses"][("grep", "alice")] = (
-        "github.com:\nUsername: alice\ngitlab.com:\nUsername: alice\nNote: alice was here\n"
-    )
-    result = server.grep("alice", confirm_decrypt_all=True)
-    assert result["count"] == 3
+def test_grep_searches_entries_without_parsing_content_headers(
+    initialized_store: Path, stub_pass: dict[str, Any]
+) -> None:
+    (initialized_store / "site.gpg").write_bytes(b"x")
+    stub_pass["responses"][("show", "site")] = "other/name:\nsecret\n"
+    result = server.grep("^", confirm_decrypt_all=True)
     assert result["matches"] == [
-        {"name": "github.com", "line": "Username: alice"},
-        {"name": "gitlab.com", "line": "Username: alice"},
-        {"name": "gitlab.com", "line": "Note: alice was here"},
+        {"name": "site", "line": "other/name:"},
+        {"name": "site", "line": "secret"},
     ]
-    assert result["sensitive"] is True
 
 
-def test_grep_case_insensitive_flag(stub_pass: dict[str, Any]) -> None:
-    stub_pass["responses"][("grep", "-i", "alice")] = ""
-    server.grep("Alice", confirm_decrypt_all=True, case_insensitive=True)
-    assert stub_pass["calls"][0]["args"] == ["grep", "-i", "Alice"]
+def test_grep_never_decrypts_excluded_entries(
+    initialized_store: Path, stub_pass: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ("web/site", "personal/bank"):
+        path = initialized_store / f"{name}.gpg"
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(b"x")
+    monkeypatch.setenv("PASS_MCP_ALLOWED_PATHS", "web/*")
+    stub_pass["responses"][("show", "web/site")] = "allowed\n"
+    stub_pass["responses"][("show", "personal/bank")] = "web/site:\nexcluded_secret\n"
+    result = server.grep("^", confirm_decrypt_all=True)
+    assert result["matches"] == [{"name": "web/site", "line": "allowed"}]
+    assert [c["args"] for c in stub_pass["calls"]] == [["show", "web/site"]]
 
 
-def test_grep_uses_long_timeout(stub_pass: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PASS_MCP_GREP_TIMEOUT_SECONDS", "30")
-    stub_pass["responses"][("grep", "x")] = ""
-    server.grep("x", confirm_decrypt_all=True)
-    assert stub_pass["calls"][0]["timeout"] == 30.0
+def test_grep_case_insensitive(initialized_store: Path, stub_pass: dict[str, Any]) -> None:
+    (initialized_store / "site.gpg").write_bytes(b"x")
+    stub_pass["responses"][("show", "site")] = "ALICE\nbob\n"
+    assert server.grep("alice", True, True)["matches"] == [{"name": "site", "line": "ALICE"}]
 
 
-def test_grep_default_timeout_is_120(stub_pass: dict[str, Any]) -> None:
-    stub_pass["responses"][("grep", "x")] = ""
-    server.grep("x", confirm_decrypt_all=True)
-    assert stub_pass["calls"][0]["timeout"] == 120.0
-
-
-def test_grep_validates_pattern(stub_pass: dict[str, Any]) -> None:
+@pytest.mark.parametrize("pattern", ["", "x" * 300, "["])
+def test_grep_validates_pattern_before_decryption(stub_pass: dict[str, Any], pattern: str) -> None:
     with pytest.raises(PassError):
-        server.grep("", confirm_decrypt_all=True)
-    with pytest.raises(PassError):
-        server.grep("x" * 300, confirm_decrypt_all=True)
+        server.grep(pattern, confirm_decrypt_all=True)
     assert stub_pass["calls"] == []
 
 
-def test_grep_empty_result(stub_pass: dict[str, Any]) -> None:
-    stub_pass["responses"][("grep", "missing")] = ""
-    result = server.grep("missing", confirm_decrypt_all=True)
-    assert result["count"] == 0
-    assert result["matches"] == []
-    assert result["redacted_entries"] == 0
-
-
-def test_grep_drops_matches_outside_allowlist(
-    stub_pass: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+def test_grep_pattern_is_never_an_option(
+    initialized_store: Path, stub_pass: dict[str, Any]
 ) -> None:
-    """Without this filter, grep is a path-allowlist escape: pass-grep walks the
-    whole store regardless of PASS_MCP_ALLOWED_PATHS, and decrypted lines from
-    out-of-scope entries leak back to the agent.
-    """
-    monkeypatch.setenv("PASS_MCP_ALLOWED_PATHS", "web/*")
-    stub_pass["responses"][("grep", "alice")] = (
-        "web/github.com:\n"
-        "Username: alice\n"
-        "personal/banking/chase:\n"
-        "Username: alice\n"
-        "Note: alice was here\n"
-    )
-    result = server.grep("alice", confirm_decrypt_all=True)
-    assert [m["name"] for m in result["matches"]] == ["web/github.com"]
-    assert result["count"] == 1
-    assert result["redacted_entries"] == 1
-    # The decrypted out-of-scope line must not appear anywhere in the result.
-    assert "banking" not in str(result)
+    (initialized_store / "site.gpg").write_bytes(b"x")
+    stub_pass["responses"][("show", "site")] = "--help\nsecret\n"
+    assert server.grep("--help", True)["matches"] == [{"name": "site", "line": "--help"}]
 
 
-def test_grep_no_filter_when_allowlist_unset(stub_pass: dict[str, Any]) -> None:
-    stub_pass["responses"][("grep", "x")] = "personal/banking:\nx\n"
-    result = server.grep("x", confirm_decrypt_all=True)
-    assert result["count"] == 1
-    assert result["redacted_entries"] == 0
+def test_grep_empty_result(initialized_store: Path, stub_pass: dict[str, Any]) -> None:
+    assert server.grep("missing", True)["matches"] == []
+    assert stub_pass["calls"] == []
+
+
+@pytest.mark.parametrize("timeout", ["0", "-1", "nan", "inf", "bad"])
+def test_grep_rejects_invalid_timeout(monkeypatch: pytest.MonkeyPatch, timeout: str) -> None:
+    monkeypatch.setenv("PASS_MCP_GREP_TIMEOUT_SECONDS", timeout)
+    with pytest.raises(PassError):
+        server.grep("x", True)
 
 
 # ── simulate on set_field ────────────────────────────────────────────────────
@@ -194,61 +175,6 @@ def test_unset_field_simulate_noop_when_absent(
     assert result["removed"] is False
     assert result["changed"] is False
     assert result["before"] == result["after"]
-
-
-# ── grep parser ──────────────────────────────────────────────────────────────
-
-
-def test_grep_parser_handles_multiple_matches_per_entry() -> None:
-    text = "a:\nfoo\nbar\nb:\nbaz\n"
-    out = server._parse_grep_output(text)
-    assert out == [
-        {"name": "a", "line": "foo"},
-        {"name": "a", "line": "bar"},
-        {"name": "b", "line": "baz"},
-    ]
-
-
-def test_grep_parser_handles_nested_names() -> None:
-    text = "team/shared:\nUsername: alice\n"
-    out = server._parse_grep_output(text)
-    assert out == [{"name": "team/shared", "line": "Username: alice"}]
-
-
-def test_grep_parser_empty() -> None:
-    assert server._parse_grep_output("") == []
-
-
-def test_grep_parser_handles_real_pass_color_output() -> None:
-    """`pass grep` (see /usr/bin/pass cmd_grep) hard-codes ANSI colour:
-        printf "\\e[94m%s\\e[1m%s\\e[0m:\\n" "<dir/>" "<leaf>"
-    and pipes content through `grep --color=always`. The parser must recognise
-    the colour envelope as the header and strip ANSI from content lines.
-    """
-    text = (
-        "\x1b[94mweb/\x1b[1mgithub.com\x1b[0m:\n"
-        "Username: \x1b[01;31m\x1b[Kalice\x1b[m\x1b[K\n"
-        "\x1b[94m\x1b[1mhn\x1b[0m:\n"
-        "Note: \x1b[01;31m\x1b[Kalice\x1b[m\x1b[K was here\n"
-    )
-    out = server._parse_grep_output(text)
-    assert out == [
-        {"name": "web/github.com", "line": "Username: \x1b[Kalice\x1b[K"},
-        {"name": "hn", "line": "Note: \x1b[Kalice\x1b[K was here"},
-    ]
-
-
-def test_grep_parser_does_not_promote_content_to_header_after_match() -> None:
-    """Bare-form parser guard: a content line that happens to equal the most
-    recent header (e.g. via duplicated line in a re-shown body) must not
-    re-trigger the header rule.
-    """
-    text = "site:\nfoo\nsite:\n"
-    out = server._parse_grep_output(text)
-    assert out == [
-        {"name": "site", "line": "foo"},
-        {"name": "site", "line": "site:"},
-    ]
 
 
 # ── tool registration ───────────────────────────────────────────────────────

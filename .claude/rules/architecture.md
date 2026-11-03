@@ -226,3 +226,12 @@ No background tasks, no file watchers, no in-memory password cache.
 - Do we expose `init` at all? It's powerful and rare. Default: behind `PASS_MCP_ALLOW_DESTRUCTIVE` only; consider a build flag to compile it out.
 - Should `git push/pull` require its own gate (`PASS_MCP_ALLOW_NETWORK`)? Pushes leak commit metadata to a remote.
 - Multi-store support: today we honour `PASSWORD_STORE_DIR`. Could accept `store: "red"|"blue"` per-call mapping to different dirs. Defer until requested.
+
+### Scoped search
+
+`grep` selects allowed entry names before decryption, decrypts each separately, and
+searches its body with a basic regular expression. Header-like content never changes
+the entry name. Patterns are operands, including those starting with `-`; invalid
+patterns fail before decryption. `PASS_MCP_GREP_TIMEOUT_SECONDS` is a positive,
+finite total budget for the entire search. `redacted_entries` remains zero because
+excluded entries are never searched.

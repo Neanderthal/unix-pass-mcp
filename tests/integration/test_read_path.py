@@ -69,3 +69,13 @@ def test_find_against_real_store(real_store: Path) -> None:
 def test_show_not_found_raises(real_store: Path) -> None:
     with pytest.raises(NotFound):
         server.show("does/not/exist")
+
+
+def test_grep_cannot_spoof_allowed_entry_headers(
+    real_store: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed(real_store, "web/site", "allowed\n")
+    _seed(real_store, "personal/bank", "web/site:\nexcluded-secret\n")
+    monkeypatch.setenv("PASS_MCP_ALLOWED_PATHS", "web/*")
+    result = server.grep("^", confirm_decrypt_all=True)
+    assert result["matches"] == [{"name": "web/site", "line": "allowed"}]

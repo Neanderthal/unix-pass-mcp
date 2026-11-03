@@ -7,6 +7,7 @@ elsewhere will break the security model documented in
 
 from __future__ import annotations
 
+import math
 import os
 import re
 import shutil
@@ -243,3 +244,40 @@ def pass_version() -> str | None:
         return None
     match = _VERSION_RE.search(result.stdout)
     return match.group(0) if match else None
+
+
+def configured_timeout(name: str = "PASS_MCP_TIMEOUT_SECONDS", *, default: float = 15.0) -> float:
+    try:
+        value = float(os.environ.get(name, str(default)))
+    except ValueError as exc:
+        raise StoreMisconfigured(f"{name} must be a positive finite number") from exc
+    if not math.isfinite(value) or value <= 0:
+        raise StoreMisconfigured(f"{name} must be a positive finite number")
+    return value
+
+
+def grep_lines(
+    body: str, pattern: str, *, case_insensitive: bool = False, timeout: float = 15.0
+) -> list[str]:
+    binary = shutil.which("grep")
+    if binary is None:
+        raise StoreMisconfigured("`grep` binary not found on PATH")
+    args = [binary, "--color=never"]
+    if case_insensitive:
+        args.append("-i")
+    args.extend(["--", pattern])
+    try:
+        result = subprocess.run(
+            args,
+            input=body,
+            text=True,
+            capture_output=True,
+            env=build_env(),
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise Timeout("grep exceeded its time budget") from exc
+    if result.returncode not in (0, 1):
+        raise PassError("invalid grep pattern or search failure", code="invalid_argument")
+    return result.stdout.splitlines()

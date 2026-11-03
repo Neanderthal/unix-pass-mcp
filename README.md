@@ -197,7 +197,7 @@ For account creation / profile filling workflows that combine `unix-pass-mcp` wi
 | `show_field` | Decrypt and return one named metadata field (`URL`, `Username`, `otpauth`, …). Case-insensitive. |
 | `show_metadata` | Decrypt and return only the entry shape (which fields exist, their values, line count). Password value is never returned. |
 | `unlock_agent` | Pop a desktop password dialog (zenity/kdialog) and warm gpg-agent's cache via loopback pinentry. Optional `target` for multi-recipient stores — pass an explicit pass-name if a no-arg call returns `wrong_passphrase_or_decrypt_failed`, which can happen on legacy stores where the smallest entry is encrypted to a rotated subkey. The LLM never sees the passphrase. |
-| `grep` | Search inside the decrypted body of every entry. Slow + costly (decrypts whole store) — requires `confirm_decrypt_all=true`. Marked sensitive. Honours `PASS_MCP_ALLOWED_PATHS`. |
+| `grep` | Search inside the decrypted body of every entry. Slow + costly (decrypts permitted entries) — requires `confirm_decrypt_all=true`. Marked sensitive. Honours `PASS_MCP_ALLOWED_PATHS`. |
 | `otp` | Compute the current TOTP code from an entry's `otpauth://` line. Returns code + `seconds_remaining`. Marked sensitive. Native RFC 6238 — no `pass-otp` runtime dependency. |
 | `otp_uri` | Return the raw `otpauth://` URI (contains the secret). Use only when re-enrolling the same secret elsewhere. |
 
@@ -245,7 +245,7 @@ Server-specific env vars:
 | `PASS_MCP_ALLOW_NETWORK` | unset | Required for `git_pull` / `git_push` |
 | `PASS_MCP_ALLOW_UNSAFE` | unset | Bypass strict startup checks (world-readable store, weak umask). **Don't.** |
 | `PASS_MCP_ALLOWED_PATHS` | unset (= all) | Comma-separated fnmatch globs scoping which entries the server may touch |
-| `PASS_MCP_GREP_TIMEOUT_SECONDS` | `120` | Per-call timeout for `grep` (decrypts whole store) |
+| `PASS_MCP_GREP_TIMEOUT_SECONDS` | `120` | Per-call timeout for `grep` (decrypts permitted entries) |
 | `PASS_MCP_REQUIRE_AGENT` | `1` | Refuse to decrypt if `gpg-agent` is not reachable |
 | `PASS_MCP_AUDIT_LOG` | `~/.local/state/unix-pass-mcp/audit.log` | Append-only JSONL log of actions; set to empty string to disable |
 | `PASS_MCP_TIMEOUT_SECONDS` | `15` | Per-call subprocess timeout |
@@ -314,3 +314,12 @@ This project is not affiliated with, endorsed by, or sponsored by Anthropic, the
 ## License
 
 MIT — see [LICENSE](./LICENSE).
+
+### Scoped search
+
+`grep` selects allowed entry names before decryption, decrypts each separately, and
+searches its body with a basic regular expression. Header-like content never changes
+the entry name. Patterns are operands, including those starting with `-`; invalid
+patterns fail before decryption. `PASS_MCP_GREP_TIMEOUT_SECONDS` is a positive,
+finite total budget for the entire search. `redacted_entries` remains zero because
+excluded entries are never searched.
