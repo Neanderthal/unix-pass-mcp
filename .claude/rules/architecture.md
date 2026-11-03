@@ -282,3 +282,12 @@ not a protocol guarantee against logging or caching. Search queries are not audi
 
 OTP reads, replacement, and removal handle URIs stored on line one. Replacements
 remove stale duplicate URI lines while preserving ordinary passwords and notes.
+
+### MCP execution errors
+
+Tool failures return `isError: true` with structured content
+`{"error": {"code": "...", "message": "..."}}` and matching JSON text. Stable
+`PassError.code` values survive the MCP boundary. Failed git operations and
+cancelled/failed unlock attempts are errors at that boundary. Schema errors
+return `invalid_argument` without echoing submitted values. Tools that can
+overwrite or remove data advertise `destructiveHint: true`, including force modes.

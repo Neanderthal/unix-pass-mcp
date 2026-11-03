@@ -165,3 +165,12 @@ returns field values, passwords, free text, or OTP URIs. This replaces the forme
 Both field-edit tools advertise sensitive output because simulations include the
 complete decrypted before/after bodies. Custom sensitive metadata is a host hint,
 not a protocol guarantee against logging or caching. Search queries are not audited.
+
+### MCP execution errors
+
+Tool failures return `isError: true` with structured content
+`{"error": {"code": "...", "message": "..."}}` and matching JSON text. Stable
+`PassError.code` values survive the MCP boundary. Failed git operations and
+cancelled/failed unlock attempts are errors at that boundary. Schema errors
+return `invalid_argument` without echoing submitted values. Tools that can
+overwrite or remove data advertise `destructiveHint: true`, including force modes.
