@@ -135,7 +135,7 @@ brew install pass gnupg pinentry-mac
 ## Install
 
 ```bash
-uv sync --extra dev          # for development
+uv sync --locked --extra dev # for development
 uv pip install .             # for use
 ```
 
@@ -197,7 +197,7 @@ For account creation / profile filling workflows that combine `unix-pass-mcp` wi
 | `show_field` | Decrypt and return one named metadata field (`URL`, `Username`, `otpauth`, …). Case-insensitive. |
 | `show_metadata` | Decrypt and return only the entry shape (field names, password presence, and line count). Password value is never returned. |
 | `unlock_agent` | Pop a desktop password dialog (zenity/kdialog) and warm gpg-agent's cache via loopback pinentry. Optional `target` for multi-recipient stores — pass an explicit pass-name if a no-arg call returns `wrong_passphrase_or_decrypt_failed`, which can happen on legacy stores where the smallest entry is encrypted to a rotated subkey. The LLM never sees the passphrase. |
-| `grep` | Search inside the decrypted body of every entry. Slow + costly (decrypts permitted entries) — requires `confirm_decrypt_all=true`. Marked sensitive. Honours `PASS_MCP_ALLOWED_PATHS`. |
+| `grep` | Search inside the decrypted body of permitted entries. Slow + costly (decrypts permitted entries) — requires `confirm_decrypt_all=true`. Marked sensitive. Honours `PASS_MCP_ALLOWED_PATHS`. |
 | `otp` | Compute the current TOTP code from an entry's `otpauth://` line. Returns code + `seconds_remaining`. Marked sensitive. Native RFC 6238 — no `pass-otp` runtime dependency. |
 | `otp_uri` | Return the raw `otpauth://` URI (contains the secret). Use only when re-enrolling the same secret elsewhere. |
 
@@ -262,58 +262,18 @@ Standard `pass` env vars are passed through (`PASSWORD_STORE_DIR`, `PASSWORD_STO
 
 | | |
 |---|---|
-| **No shell.** | Every `pass` invocation goes through one chokepoint (`pass_cli.run`) using `subprocess.run` with `shell=False` and an arg list. Audited by ruff `S404` allowlist on a single file. |
+| **No shell.** | Every `pass` invocation goes through one chokepoint (`pass_cli.run`) using argument lists with shell execution disabled. Process launches are centralized in `pass_cli.execute`. |
 | **Strict input validation.** | Pass-names match `^[A-Za-z0-9._@-][A-Za-z0-9._@/-]*$`, ≤256 chars, no `..`, no leading `-`, no control chars. gpg-ids match a positive allowlist. |
-| **Path allowlist.** | `PASS_MCP_ALLOWED_PATHS` lets you scope the server to e.g. `"work/*,personal/notes/*"` so an LLM can never reach your banking entries. Honoured by `grep` and `unlock_agent` too — no scope escapes. |
+| **Path allowlist.** | `PASS_MCP_ALLOWED_PATHS` lets you scope the server to e.g. `"work/*,personal/notes/*"` to restrict the entries exposed to the MCP host. Honoured by `grep` and `unlock_agent` too. |
 | **Sensitive output flagged.** | `show`, `show_field`, `generate`, `otp`, `otp_uri`, `grep`, and simulated field ops carry `meta.sensitive = true` so MCP hosts can refuse to log/cache. |
 | **Stderr sanitization.** | Anything between `-----BEGIN`/`-----END` markers is stripped before raising errors; output is truncated to 2 KB. |
 | **Audit log records names only.** | Never values, never field contents, never grep patterns. |
-| **Stdin isolation.** | Every subprocess runs with `stdin=DEVNULL` unless the caller is actively piping content. Protects FastMCP's stdio JSON-RPC framing from accidental child-process reads. |
+| **Stdin isolation.** | Every subprocess runs with `stdin=DEVNULL` unless the caller is actively piping content. Protects MCP's stdio JSON-RPC framing from accidental child-process reads. |
 | **Strict startup.** | Refuses to start if `PASSWORD_STORE_UMASK` is weaker than `077` or the store dir is world-readable. Bypass with `PASS_MCP_ALLOW_UNSAFE=1` (don't). |
 
 ---
 
-## Development
-
-```bash
-uv run ruff check
-uv run ruff format --check
-uv run pytest -q tests/unit                                 # fast tests
-PASS_MCP_INTEGRATION=1 uv run pytest -q tests/integration   # real-GPG tests
-```
-
-The integration suite mints a throwaway RSA key in an ephemeral `GNUPGHOME` (1-day expiry, no passphrase) and exercises real `pass`. CI runs both tiers across Python 3.11 / 3.12 / 3.13.
-
----
-
-## Disclaimer
-
-`unix-pass-mcp` is a bridge between your password store and a non-deterministic large language model — and, in most realistic deployments, between your password store and every other MCP server that shares the same model session (browser automation, shell execution, web requests). Even with every gate disabled by default, the *purpose* of installing this server is to grant an LLM access to your secrets. The following are not bugs:
-
-- An LLM **can** be prompted (by you, by a hostile webpage your browser MCP loads, by a poisoned tool result) to decrypt any entry within `PASS_MCP_ALLOWED_PATHS` and forward it to another tool in the same session.
-- With `PASS_MCP_ALLOW_WRITES=1`, an LLM can overwrite, rename, or generate-over entries in scope.
-- With `PASS_MCP_ALLOW_DESTRUCTIVE=1`, an LLM can re-encrypt your store to a different recipient set, or remove a subfolder's `.gpg-id`.
-- With `PASS_MCP_ALLOW_NETWORK=1`, an LLM can push commits — including credential changes — to your configured git remote.
-
-The capability gates, path allowlist, audit log, sensitive-output flags, and validation hardening reduce the **blast radius** of mistakes and prompt injection. They do **not** make it safe to point an unsupervised agent at a production credential store. Treat the security posture documented above as best-effort engineering against a hostile and rapidly-evolving threat model, not a formal guarantee.
-
-You are solely responsible for:
-
-- Which capability gates you enable, and on which stores.
-- The trust boundary of the MCP host you run this against — what it logs, caches, ships to telemetry, or lets other servers see.
-- Backing up `~/.password-store` (and `~/.gnupg`) before granting destructive or network access.
-- Reviewing `~/.local/state/unix-pass-mcp/audit.log` periodically.
-- Recovering from any mistake an agent makes — there is no undo.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. THE AUTHORS AND CONTRIBUTORS SHALL NOT BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY — INCLUDING BUT NOT LIMITED TO DATA LOSS, CREDENTIAL COMPROMISE, STORE LOCK-OUT, UNINTENDED DISCLOSURE OF SECRETS, OR LOSS OF SERVICE — WHETHER ARISING FROM BUGS, PROMPT INJECTION, MISCONFIGURATION, OR ANY OTHER USE OR MISUSE OF THE SOFTWARE. See the [LICENSE](./LICENSE) for the full MIT terms.
-
-This project is not affiliated with, endorsed by, or sponsored by Anthropic, the maintainers of `pass(1)` (Jason A. Donenfeld and contributors), the GnuPG project, or any MCP host vendor. All trademarks are the property of their respective owners.
-
----
-
-## License
-
-MIT — see [LICENSE](./LICENSE).
+## Operational behavior
 
 ### Scoped search
 
@@ -370,3 +330,47 @@ The server uses the official SDK v2 `MCPServer` API and requires `mcp>=2.3,<3`.
 Its stdio transport supports both legacy initialization and July 2026 per-request
 metadata/discovery. Tests launch real stdio clients in both modes. The lockfile
 records the tested dependency set; use `uv sync --locked --extra dev` to reproduce it.
+
+---
+
+## Development
+
+```bash
+uv run ruff check
+uv run ruff format --check
+uv run pytest -q tests/unit                                 # fast tests
+PASS_MCP_INTEGRATION=1 uv run pytest -q tests/integration   # real-GPG tests
+```
+
+The integration suite mints a throwaway RSA key in an ephemeral `GNUPGHOME` (1-day expiry, no passphrase) and exercises real `pass`. CI runs both tiers across Python 3.11 / 3.12 / 3.13.
+
+---
+
+## Disclaimer
+
+`unix-pass-mcp` is a bridge between your password store and a non-deterministic large language model — and, in most realistic deployments, between your password store and every other MCP server that shares the same model session (browser automation, shell execution, web requests). Even with every gate disabled by default, the *purpose* of installing this server is to grant an LLM access to your secrets. The following are not bugs:
+
+- An LLM **can** be prompted (by you, by a hostile webpage your browser MCP loads, by a poisoned tool result) to decrypt any entry within `PASS_MCP_ALLOWED_PATHS` and forward it to another tool in the same session.
+- With `PASS_MCP_ALLOW_WRITES=1`, an LLM can overwrite, rename, or generate-over entries in scope.
+- With `PASS_MCP_ALLOW_DESTRUCTIVE=1`, an LLM can re-encrypt your store to a different recipient set, or remove a subfolder's `.gpg-id`.
+- With `PASS_MCP_ALLOW_NETWORK=1`, an LLM can push commits — including credential changes — to your configured git remote.
+
+The capability gates, path allowlist, audit log, sensitive-output flags, and validation hardening reduce the **blast radius** of mistakes and prompt injection. They do **not** make it safe to point an unsupervised agent at a production credential store. Treat the security posture documented above as best-effort engineering against a hostile and rapidly-evolving threat model, not a formal guarantee.
+
+You are solely responsible for:
+
+- Which capability gates you enable, and on which stores.
+- The trust boundary of the MCP host you run this against — what it logs, caches, ships to telemetry, or lets other servers see.
+- Backing up `~/.password-store` (and `~/.gnupg`) before granting destructive or network access.
+- Reviewing `~/.local/state/unix-pass-mcp/audit.log` periodically.
+- Recovering from any mistake an agent makes — there is no undo.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. THE AUTHORS AND CONTRIBUTORS SHALL NOT BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY — INCLUDING BUT NOT LIMITED TO DATA LOSS, CREDENTIAL COMPROMISE, STORE LOCK-OUT, UNINTENDED DISCLOSURE OF SECRETS, OR LOSS OF SERVICE — WHETHER ARISING FROM BUGS, PROMPT INJECTION, MISCONFIGURATION, OR ANY OTHER USE OR MISUSE OF THE SOFTWARE. See the [LICENSE](./LICENSE) for the full MIT terms.
+
+This project is not affiliated with, endorsed by, or sponsored by Anthropic, the maintainers of `pass(1)` (Jason A. Donenfeld and contributors), the GnuPG project, or any MCP host vendor. All trademarks are the property of their respective owners.
+
+---
+
+## License
+
+MIT — see [LICENSE](./LICENSE).

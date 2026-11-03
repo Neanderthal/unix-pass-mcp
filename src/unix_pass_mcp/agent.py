@@ -19,8 +19,8 @@ Security notes (architecture §6 addendum):
       window owned by zenity/kdialog.
     * We pass a tightly-scoped env to both the dialog and gpg (DISPLAY family
       + GNUPGHOME + HOME + PATH only).
-    * `gpg`/`zenity`/`kdialog` invocations live here, not in `pass_cli.py`,
-      because the chokepoint rule is specifically about the `pass` binary.
+    * All subprocesses launch through `pass_cli.execute` for shared cancellation
+      and stdin isolation. This module only assembles the dialog/GPG arguments.
 """
 
 from __future__ import annotations

@@ -5,7 +5,7 @@ Auto-skip rules:
     * `pass` and `gpg` must be on PATH
 
 Each test gets an ephemeral `GNUPGHOME` and `PASSWORD_STORE_DIR`. We generate
-a throwaway passphrase-less key (`rsa1024`) inside the temp `GNUPGHOME` and
+a throwaway passphrase-less key (`rsa2048`) inside the temp `GNUPGHOME` and
 init the store against it. The key never lives on disk outside `tmp_path`.
 """
 
@@ -28,13 +28,6 @@ def _integration_enabled() -> bool:
 
 def _have(binary: str) -> bool:
     return shutil.which(binary) is not None
-
-
-pytestmark = [
-    pytest.mark.skipif(not _integration_enabled(), reason=f"{INTEGRATION_FLAG} not set"),
-    pytest.mark.skipif(not _have("pass"), reason="`pass` not installed"),
-    pytest.mark.skipif(not _have("gpg"), reason="`gpg` not installed"),
-]
 
 
 def _gen_key(gnupghome: Path) -> str:
@@ -79,19 +72,35 @@ def _gen_key(gnupghome: Path) -> str:
 
 @pytest.fixture
 def real_store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    if not _integration_enabled():
+        pytest.skip(f"{INTEGRATION_FLAG} not set")
+    if not _have("pass") or not _have("gpg"):
+        pytest.skip("pass and gpg are required")
     gnupghome = tmp_path / "gnupg"
     gnupghome.mkdir(mode=0o700)
     store = tmp_path / "store"
     monkeypatch.setenv("GNUPGHOME", str(gnupghome))
     monkeypatch.setenv("PASSWORD_STORE_DIR", str(store))
     monkeypatch.setenv("PASS_MCP_AUDIT_LOG", "")
-    fpr = _gen_key(gnupghome)
-    subprocess.run(
-        ["pass", "init", fpr],
-        capture_output=True,
-        text=True,
-        check=True,
-        env={**os.environ, "PASSWORD_STORE_DIR": str(store), "GNUPGHOME": str(gnupghome)},
-        timeout=20,
-    )
-    yield store
+    monkeypatch.delenv("PASSWORD_STORE_KEY", raising=False)
+    monkeypatch.delenv("PASSWORD_STORE_SIGNING_KEY", raising=False)
+    monkeypatch.delenv("PASS_MCP_ALLOWED_PATHS", raising=False)
+    try:
+        fpr = _gen_key(gnupghome)
+        subprocess.run(
+            ["pass", "init", fpr],
+            capture_output=True,
+            text=True,
+            check=True,
+            env={**os.environ, "PASSWORD_STORE_DIR": str(store), "GNUPGHOME": str(gnupghome)},
+            timeout=20,
+        )
+        yield store
+    finally:
+        if _have("gpgconf"):
+            subprocess.run(
+                ["gpgconf", "--homedir", str(gnupghome), "--kill", "gpg-agent"],
+                capture_output=True,
+                check=False,
+                timeout=10,
+            )

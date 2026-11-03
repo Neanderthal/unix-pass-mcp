@@ -72,7 +72,7 @@ store_info
     passphrase manually
 ```
 
-If `unlock_agent` returns `ok=false`, do not retry — surface the reason to the
+If `unlock_agent` returns an MCP execution error, do not retry — surface the reason to the
 user.
 
 ---

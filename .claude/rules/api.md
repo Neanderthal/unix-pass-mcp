@@ -88,7 +88,9 @@ Every `PassError` subclass carries a stable `code` field. Branch on this, not on
 
 - **Stop and ask the user** for: `path_not_allowed`, `writes_disabled`, `destructive_disabled`, `network_disabled`, `agent_unavailable`, `no_dialog`, `no_display`, `store_misconfigured`. These mean the user has not granted the capability — don't try to work around them.
 - **Branch logic** for: `not_found` (try `find` to suggest alternatives), `already_exists` (only retry with `force=true` on explicit user OK), `no_otpauth` (offer `otp_set`).
-- **Retry once** for: `timeout` (transient), `gpg_error` (re-call `unlock_agent` first).
+- **Inspect before retrying** mutations after `timeout` or cancellation: changes may
+  already have completed. Read-only failures may be retried once after resolving
+  the reported condition. For `gpg_error`, unlock the agent first.
 - **Recover with another tool** for: `confirmation_required` (re-call with the flag), `not_a_git_repo` (use FS-only tools instead).
 
 ---

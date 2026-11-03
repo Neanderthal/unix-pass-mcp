@@ -103,7 +103,7 @@ def run(
     full = [binary, *args]
     env = build_env(env_extra)
     # Detach the child from our stdin when the caller has nothing to send.
-    # FastMCP's stdio transport carries JSON-RPC frames on this fd; if `pass`
+    # MCP's stdio transport carries JSON-RPC frames on this fd; if `pass`
     # (or any tool it spawns) ever read a byte, it would corrupt the protocol.
     # When `input` is supplied, subprocess.run sets stdin=PIPE itself.
     extra: dict[str, Any] = {}
