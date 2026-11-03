@@ -13,7 +13,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import pass_cli
+from . import pass_cli, security
 from .errors import StoreMisconfigured
 
 # pinentry binaries shipped by GnuPG / distros, classified by what they need.
@@ -309,16 +309,21 @@ def list_names(subfolder: str | None = None) -> list[str]:
     root = resolve_store_dir()
     if subfolder:
         root = root / subfolder
+    security.assert_safe_store_path(root)
     if not root.exists() or not root.is_dir():
         return []
     base = resolve_store_dir()
     out: list[str] = []
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+        dirnames[:] = sorted(
+            d for d in dirnames if not d.startswith(".") and not (Path(dirpath) / d).is_symlink()
+        )
         for fn in sorted(filenames):
             if not fn.endswith(".gpg") or fn.startswith("."):
                 continue
             full = Path(dirpath) / fn
+            if full.is_symlink():
+                continue
             rel = full.relative_to(base).as_posix()
             out.append(rel[:-4])  # strip .gpg
     return out

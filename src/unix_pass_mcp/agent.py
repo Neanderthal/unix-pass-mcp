@@ -32,7 +32,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from .errors import AgentUnavailable, PassError, Timeout
+from . import security
+from .errors import AgentUnavailable, PassError, PathNotAllowed, Timeout
 from .store import resolve_store_dir
 
 _DIALOG_TIMEOUT = 120.0
@@ -145,8 +146,9 @@ def find_warmup_target(name_allowed: Callable[[str], bool] | None = None) -> Pat
             if not name_allowed(name):
                 continue
         try:
+            security.assert_safe_store_path(path)
             size = path.stat().st_size
-        except OSError:
+        except (OSError, PathNotAllowed):
             continue
         if smallest is None or size < smallest[0]:
             smallest = (size, path)

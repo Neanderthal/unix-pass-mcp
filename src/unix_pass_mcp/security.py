@@ -10,6 +10,7 @@ from __future__ import annotations
 import fnmatch
 import os
 import re
+from pathlib import Path
 
 from .errors import (
     DestructiveDisabled,
@@ -69,6 +70,8 @@ def assert_path_allowed(name: str) -> None:
     Each allowlist entry is an fnmatch glob matched against the full pass-name.
     Prefix matches are supported by using `foo/*`.
     """
+    assert_safe_store_path(store_path(name))
+    assert_safe_store_path(store_path(f"{name}.gpg"))
     if path_allowed(name):
         return
     raise PathNotAllowed(
@@ -126,3 +129,25 @@ def require_network() -> None:
         raise NetworkDisabled(
             "git network operations (pull/push) require PASS_MCP_ALLOW_NETWORK=1",
         )
+
+
+def store_path(relative: str = "") -> Path:
+    from .store import resolve_store_dir
+
+    return resolve_store_dir() / relative
+
+
+def assert_safe_store_path(path: Path) -> None:
+    """Reject links and lexical escapes, including links to another in-store entry."""
+    root = store_path()
+    try:
+        relative = path.absolute().relative_to(root)
+    except ValueError as exc:
+        raise PathNotAllowed("path is outside the password store") from exc
+    current = root
+    for part in relative.parts:
+        if part in {".", ".."}:
+            raise PathNotAllowed("path traversal is not allowed")
+        current /= part
+        if current.is_symlink():
+            raise PathNotAllowed("symlinks are not allowed in password-store paths")

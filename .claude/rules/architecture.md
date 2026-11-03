@@ -235,3 +235,11 @@ the entry name. Patterns are operands, including those starting with `-`; invali
 patterns fail before decryption. `PASS_MCP_GREP_TIMEOUT_SECONDS` is a positive,
 finite total budget for the entire search. `redacted_entries` remains zero because
 excluded entries are never searched.
+
+### Filesystem containment
+
+Entry access rejects symlinked files and directory components, including links
+within the store. Discovery and automatic unlock target selection skip links.
+Explicit unlock targets are validated before agent probes. Keep the local store
+under trusted ownership: these CLI checks do not sandbox concurrent filesystem
+changes by another process running as the same user.

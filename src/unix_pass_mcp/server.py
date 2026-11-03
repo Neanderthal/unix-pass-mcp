@@ -182,9 +182,6 @@ def show_field(name: str, field: str) -> dict[str, Any]:
     annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True),
 )
 def unlock_agent(target: str | None = None) -> dict[str, object]:
-    agent.require_agent_running()
-    info = store.collect()
-    has_display = info.pinentry is not None and info.pinentry.has_display
     target_path: Path | None = None
     if target is not None:
         security.validate_pass_name(target)
@@ -192,6 +189,9 @@ def unlock_agent(target: str | None = None) -> dict[str, object]:
         target_path = store.resolve_store_dir() / f"{target}.gpg"
         if not target_path.is_file():
             raise NotFound(f"entry {target!r} does not exist")
+    agent.require_agent_running()
+    info = store.collect()
+    has_display = info.pinentry is not None and info.pinentry.has_display
     try:
         result = agent.unlock(
             has_display=has_display,
@@ -836,6 +836,7 @@ def _read_subdir_gpg_ids(subfolder: str | None) -> list[str]:
     """Read the `.gpg-id` for the given (sub)folder. Empty list if missing."""
     base = store.resolve_store_dir()
     target = base / subfolder / ".gpg-id" if subfolder else base / ".gpg-id"
+    security.assert_safe_store_path(target)
     if not target.is_file():
         return []
     text = target.read_text(encoding="utf-8")
@@ -858,6 +859,7 @@ def _read_subdir_gpg_ids(subfolder: str | None) -> list[str]:
 def init(gpg_ids: list[str], subfolder: str | None = None, force: bool = False) -> dict[str, Any]:
     security.require_destructive()
     sub = security.validate_subfolder(subfolder)
+    security.assert_safe_store_path(security.store_path(sub or "") / ".gpg-id")
     if not isinstance(gpg_ids, list):
         raise PassError("`gpg_ids` must be a list of strings", code="invalid_argument")
 
