@@ -32,7 +32,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import security
+from . import pass_cli, security
 from .errors import AgentUnavailable, PassError, PathNotAllowed, Timeout
 from .store import resolve_store_dir
 
@@ -96,7 +96,7 @@ def prompt_passphrase(spec: DialogSpec) -> str | None:
     outcome — not an error.
     """
     try:
-        proc = subprocess.run(
+        proc = pass_cli.execute(
             [spec.binary, *spec.args],
             stdin=subprocess.DEVNULL,
             capture_output=True,
@@ -166,7 +166,7 @@ def warm_agent_with_passphrase(passphrase: str, target: Path) -> bool:
     if gpg is None:
         raise PassError("`gpg` binary not found on PATH", code="gpg_missing")
     try:
-        proc = subprocess.run(
+        proc = pass_cli.execute(
             [
                 gpg,
                 "--batch",
@@ -265,7 +265,7 @@ def is_key_cached() -> bool | None:
     if binary is None:
         return None
     try:
-        proc = subprocess.run(
+        proc = pass_cli.execute(
             [binary, "keyinfo --list", "/bye"],
             stdin=subprocess.DEVNULL,
             capture_output=True,
@@ -287,7 +287,5 @@ def is_key_cached() -> bool | None:
 
 def require_agent_running() -> None:
     """Sanity check before unlock: agent socket must be reachable."""
-    from . import pass_cli
-
     if not pass_cli.gpg_agent_available():
         raise AgentUnavailable("gpg-agent is not running; start it first")

@@ -17,11 +17,14 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
 import time
 from dataclasses import asdict
+from functools import partial, wraps
 from pathlib import Path
 from typing import Any
 
+import anyio
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
@@ -69,6 +72,47 @@ mcp = PassMCP(
 )
 
 
+_mutation_lock = threading.Lock()
+
+
+def tool(**options: Any) -> Any:
+    """Register async transport handlers while keeping orchestration directly testable."""
+    annotations = options.get("annotations")
+    if annotations is not None:
+        annotations.openWorldHint = options.get("name") in {"git_pull", "git_push"}
+
+    def register(handler: Any) -> Any:
+        def invoke(*args: Any, **kwargs: Any) -> Any:
+            mutating = annotations is not None and not annotations.readOnlyHint
+            if not mutating:
+                pass_cli.check_cancelled()
+                return handler(*args, **kwargs)
+            while not _mutation_lock.acquire(timeout=0.05):
+                pass_cli.check_cancelled()
+            try:
+                pass_cli.check_cancelled()
+                return handler(*args, **kwargs)
+            finally:
+                _mutation_lock.release()
+
+        @wraps(handler)
+        async def asynchronous(*args: Any, **kwargs: Any) -> Any:
+            event = threading.Event()
+            token = pass_cli.CANCELLATION.set(event)
+            try:
+                return await anyio.to_thread.run_sync(
+                    partial(invoke, *args, **kwargs), abandon_on_cancel=True
+                )
+            finally:
+                event.set()
+                pass_cli.CANCELLATION.reset(token)
+
+        mcp.tool(**options)(asynchronous)
+        return handler
+
+    return register
+
+
 # ── helpers ──────────────────────────────────────────────────────────────────
 
 
@@ -98,7 +142,7 @@ def _decrypt(name: str) -> fields.ParsedEntry:
 # ── tools ────────────────────────────────────────────────────────────────────
 
 
-@mcp.tool(
+@tool(
     name="store_info",
     description=(
         "Inspect the configured password store without decrypting anything. "
@@ -113,7 +157,7 @@ def store_info() -> dict[str, Any]:
     return asdict(info)
 
 
-@mcp.tool(
+@tool(
     name="list",
     description=(
         "List all pass-names (entries) in the store, optionally scoped to a subfolder. "
@@ -128,7 +172,7 @@ def list_entries(subfolder: str | None = None) -> dict[str, Any]:
     return {"names": names, "count": len(names), "subfolder": sub}
 
 
-@mcp.tool(
+@tool(
     name="find",
     description=(
         "Find pass-names whose leaf name contains `query` (case-insensitive substring). "
@@ -145,7 +189,7 @@ def find_entries(query: str, subfolder: str | None = None) -> dict[str, Any]:
     return {"names": names, "count": len(names), "query": query, "subfolder": sub}
 
 
-@mcp.tool(
+@tool(
     name="show",
     description=(
         "Decrypt and return the password (line 1) for a pass-name. "
@@ -170,7 +214,7 @@ def show(name: str, line: int = 1) -> dict[str, Any]:
         raise
 
 
-@mcp.tool(
+@tool(
     name="show_field",
     description=(
         "Decrypt the entry and return one named metadata field "
@@ -193,7 +237,7 @@ def show_field(name: str, field: str) -> dict[str, Any]:
         raise
 
 
-@mcp.tool(
+@tool(
     name="unlock_agent",
     description=(
         "**Call this whenever any other tool returns `agent_unavailable`** — that "
@@ -236,7 +280,7 @@ def unlock_agent(target: str | None = None) -> dict[str, object]:
     return result
 
 
-@mcp.tool(
+@tool(
     name="show_metadata",
     description=(
         "Decrypt the entry but return only its shape: which metadata "
@@ -301,7 +345,7 @@ def _insert_via_stdin(name: str, body: str, *, multiline: bool, force: bool) -> 
     pass_cli.run_or_raise(args, stdin=stdin)
 
 
-@mcp.tool(
+@tool(
     name="insert",
     description=(
         "Create or overwrite a single-line entry. The password is passed via stdin "
@@ -324,7 +368,7 @@ def insert(name: str, password: str, force: bool = False) -> dict[str, Any]:
         raise
 
 
-@mcp.tool(
+@tool(
     name="insert_multiline",
     description=(
         "Create or overwrite a multi-line entry. Line 1 is the password; subsequent "
@@ -350,7 +394,7 @@ def insert_multiline(name: str, body: str, force: bool = False) -> dict[str, Any
         raise
 
 
-@mcp.tool(
+@tool(
     name="set_field",
     description=(
         "Set or update one `Key: value` metadata field on an existing entry, "
@@ -397,7 +441,7 @@ def set_field(name: str, field: str, value: str, simulate: bool = False) -> dict
         raise
 
 
-@mcp.tool(
+@tool(
     name="unset_field",
     description=(
         "Remove all lines matching `field` (case-insensitive) from an existing entry, "
@@ -440,7 +484,7 @@ def unset_field(name: str, field: str, simulate: bool = False) -> dict[str, Any]
         raise
 
 
-@mcp.tool(
+@tool(
     name="generate",
     description=(
         "Generate a new password for `name`. `length` defaults to PASSWORD_STORE_GENERATED_LENGTH "
@@ -506,7 +550,7 @@ def generate(
 # ── OTP / TOTP ───────────────────────────────────────────────────────────────
 
 
-@mcp.tool(
+@tool(
     name="otp",
     description=(
         "Compute the current TOTP code for an entry containing an `otpauth://` line "
@@ -544,7 +588,7 @@ def otp_tool(name: str) -> dict[str, Any]:
         raise
 
 
-@mcp.tool(
+@tool(
     name="otp_uri",
     description=(
         "Return the raw `otpauth://` URI stored on the entry (contains the secret). "
@@ -569,7 +613,7 @@ def otp_uri(name: str) -> dict[str, Any]:
         raise
 
 
-@mcp.tool(
+@tool(
     name="otp_set",
     description=(
         "Add or replace the `otpauth://` URI on an existing entry, preserving the "
@@ -635,7 +679,7 @@ def _move_or_copy(action: str, src: str, dst: str, *, force: bool) -> dict[str, 
         raise
 
 
-@mcp.tool(
+@tool(
     name="mv",
     description=(
         "Rename or move an entry/subfolder. Re-encrypts to the destination subfolder's "
@@ -648,7 +692,7 @@ def mv(src: str, dst: str, force: bool = False) -> dict[str, Any]:
     return _move_or_copy("mv", src, dst, force=force)
 
 
-@mcp.tool(
+@tool(
     name="cp",
     description=(
         "Copy an entry/subfolder. Re-encrypts to the destination subfolder's recipients "
@@ -664,7 +708,7 @@ def cp(src: str, dst: str, force: bool = False) -> dict[str, Any]:
 # ── grep (slow, opt-in) ──────────────────────────────────────────────────────
 
 
-@mcp.tool(
+@tool(
     name="grep",
     description=(
         "Search inside permitted entries for a basic regular expression pattern. "
@@ -733,7 +777,7 @@ def grep(
 # ── git tools ────────────────────────────────────────────────────────────────
 
 
-@mcp.tool(
+@tool(
     name="git_status",
     description=(
         "Inspect git state of the password store. Returns whether the working "
@@ -753,7 +797,7 @@ def git_status() -> dict[str, Any]:
         raise
 
 
-@mcp.tool(
+@tool(
     name="git_log",
     description=(
         "Return recent commits in the password store as `[{hash, subject}, ...]`. "
@@ -771,7 +815,7 @@ def git_log(limit: int = 20) -> dict[str, Any]:
         raise
 
 
-@mcp.tool(
+@tool(
     name="git_pull",
     description=(
         "Sync remote commits into the local store via `git pull --ff-only` (no merge "
@@ -793,7 +837,7 @@ def git_pull() -> dict[str, Any]:
         raise
 
 
-@mcp.tool(
+@tool(
     name="git_push",
     description=(
         "Push local commits to the configured upstream. Requires "
@@ -886,7 +930,7 @@ def _read_subdir_gpg_ids(subfolder: str | None) -> list[str]:
     return [line.strip() for line in text.splitlines() if line.strip() and not line.startswith("#")]
 
 
-@mcp.tool(
+@tool(
     name="init",
     description=(
         "Initialize the password store (or a subfolder) with the given GPG recipient(s). "
@@ -951,7 +995,7 @@ def init(gpg_ids: list[str], subfolder: str | None = None, force: bool = False) 
         raise
 
 
-@mcp.tool(
+@tool(
     name="reencrypt",
     description=(
         "Re-run `pass init` against the *current* `.gpg-id` recipients (no key change). "

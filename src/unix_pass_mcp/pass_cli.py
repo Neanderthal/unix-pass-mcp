@@ -11,8 +11,12 @@ import math
 import os
 import re
 import shutil
+import signal
 import subprocess
+import threading
+import time
 from collections.abc import Mapping
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
@@ -106,7 +110,7 @@ def run(
     if stdin is None:
         extra["stdin"] = subprocess.DEVNULL
     try:
-        proc = subprocess.run(
+        proc = execute(
             full,
             input=stdin,
             capture_output=True,
@@ -162,7 +166,7 @@ def gpg_has_secret_key(gpg_id: str, *, timeout: float = 5.0) -> bool:
     if binary is None:
         return False
     try:
-        proc = subprocess.run(
+        proc = execute(
             [binary, "--list-secret-keys", "--with-colons", gpg_id],
             stdin=subprocess.DEVNULL,
             capture_output=True,
@@ -185,7 +189,7 @@ def gpg_agent_available(timeout: float = 2.0) -> bool:
     if binary is None:
         return False
     try:
-        proc = subprocess.run(
+        proc = execute(
             [binary, "/bye"],
             stdin=subprocess.DEVNULL,
             capture_output=True,
@@ -268,7 +272,7 @@ def grep_lines(
         args.append("-i")
     args.extend(["--", pattern])
     try:
-        result = subprocess.run(
+        result = execute(
             args,
             input=body,
             text=True,
@@ -282,3 +286,55 @@ def grep_lines(
     if result.returncode not in (0, 1):
         raise PassError("invalid grep pattern or search failure", code="invalid_argument")
     return result.stdout.splitlines()
+
+
+CANCELLATION: ContextVar[threading.Event | None] = ContextVar("pass_mcp_cancellation", default=None)
+
+
+def check_cancelled() -> None:
+    event = CANCELLATION.get()
+    if event is not None and event.is_set():
+        raise PassError("tool execution cancelled", code="cancelled")
+
+
+def execute(args: list[str], *, timeout: float, **kwargs: Any) -> subprocess.CompletedProcess:
+    """Keep subprocess groups bounded and reap them when an MCP call is cancelled."""
+    check_cancelled()
+    if CANCELLATION.get() is None:
+        return subprocess.run(args, timeout=timeout, **kwargs)
+    input_text = kwargs.pop("input", None)
+    kwargs.pop("capture_output", None)
+    check = kwargs.pop("check", False)
+    kwargs["stdin"] = subprocess.PIPE if input_text is not None else subprocess.DEVNULL
+    kwargs["stdout"] = subprocess.PIPE
+    kwargs["stderr"] = subprocess.PIPE
+    kwargs["start_new_session"] = os.name == "posix"
+    deadline = time.monotonic() + timeout
+    with subprocess.Popen(args, **kwargs) as process:
+        try:
+            while True:
+                check_cancelled()
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(args, timeout)
+                try:
+                    stdout, stderr = process.communicate(
+                        input=input_text, timeout=min(0.1, remaining)
+                    )
+                    break
+                except subprocess.TimeoutExpired:
+                    input_text = None
+        except BaseException:
+            if os.name == "posix":
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            else:
+                process.kill()
+            process.communicate()
+            raise
+    result = subprocess.CompletedProcess(args, process.returncode, stdout, stderr)
+    if check:
+        result.check_returncode()
+    return result

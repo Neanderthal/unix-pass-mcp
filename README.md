@@ -352,3 +352,14 @@ not a protocol guarantee against logging or caching. Search queries are not audi
 `PASS_MCP_TIMEOUT_SECONDS` sets the default subprocess timeout. It must be a
 positive finite number; invalid values fail before command execution. Explicit
 operation budgets (search, key administration, and network operations) override it.
+
+### Runtime and cancellation
+
+MCP handlers run in worker threads so slow GPG operations do not block protocol
+processing. Mutating tool calls are serialized to prevent overlapping
+read/modify/write operations. Cancellation signals the worker and terminates its
+subprocess group; per-command timeouts still bound execution. Cancellation cannot
+roll back changes already completed by `pass`; inspect the entry before retrying
+a write. Production subprocess launches, including unlock dialogs, are centralized
+in `pass_cli.execute`. Local tools advertise `openWorldHint: false`; network git
+tools advertise `openWorldHint: true`.

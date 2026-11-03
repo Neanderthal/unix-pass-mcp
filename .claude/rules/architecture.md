@@ -295,3 +295,14 @@ overwrite or remove data advertise `destructiveHint: true`, including force mode
 Git status uses NUL-delimited porcelain v2 records. Rename records include
 `original_path`; rename scores and merge-stage metadata are not included in
 `path`. Filenames containing spaces, tabs, or newlines remain intact.
+
+### Runtime and cancellation
+
+MCP handlers run in worker threads so slow GPG operations do not block protocol
+processing. Mutating tool calls are serialized to prevent overlapping
+read/modify/write operations. Cancellation signals the worker and terminates its
+subprocess group; per-command timeouts still bound execution. Cancellation cannot
+roll back changes already completed by `pass`; inspect the entry before retrying
+a write. Production subprocess launches, including unlock dialogs, are centralized
+in `pass_cli.execute`. Local tools advertise `openWorldHint: false`; network git
+tools advertise `openWorldHint: true`.
