@@ -434,3 +434,51 @@ def test_all_m2_tools_registered() -> None:
         "mv",
         "cp",
     }
+
+
+@pytest.mark.parametrize("action", [server.cp, server.mv])
+def test_recursive_move_copy_requires_complete_subtree_grants(
+    writes_on: None,
+    initialized_store: Path,
+    stub_pass: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+    action,
+) -> None:
+    from unix_pass_mcp.errors import PathNotAllowed
+
+    source = initialized_store / "web" / "team"
+    source.mkdir(parents=True)
+    (source / "private.gpg").write_bytes(b"synthetic")
+    monkeypatch.setenv("PASS_MCP_ALLOWED_PATHS", "web/team,web/copy")
+    with pytest.raises(PathNotAllowed):
+        action("web/team", "web/copy")
+    assert stub_pass["calls"] == []
+
+
+def test_copy_into_directory_checks_effective_destination(
+    writes_on: None,
+    initialized_store: Path,
+    stub_pass: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unix_pass_mcp.errors import PathNotAllowed
+
+    (initialized_store / "source.gpg").write_bytes(b"synthetic")
+    (initialized_store / "destination").mkdir()
+    monkeypatch.setenv("PASS_MCP_ALLOWED_PATHS", "source,destination")
+    with pytest.raises(PathNotAllowed):
+        server.cp("source", "destination", force=True)
+    assert stub_pass["calls"] == []
+
+
+def test_recursive_copy_accepts_complete_grants(
+    writes_on: None,
+    initialized_store: Path,
+    stub_pass: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (initialized_store / "source").mkdir()
+    (initialized_store / "source" / "entry.gpg").write_bytes(b"synthetic")
+    monkeypatch.setenv("PASS_MCP_ALLOWED_PATHS", "source/*,destination/*")
+    server.cp("source", "destination")
+    assert stub_pass["calls"][0]["args"] == ["cp", "source", "destination"]

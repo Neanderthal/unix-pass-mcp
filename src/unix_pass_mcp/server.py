@@ -571,10 +571,20 @@ def _move_or_copy(action: str, src: str, dst: str, *, force: bool) -> dict[str, 
     security.require_writes()
     security.validate_pass_name(src)
     security.validate_pass_name(dst)
-    security.assert_path_allowed(src)
-    security.assert_path_allowed(dst)
-    if not store.entry_exists(src) and not store.directory_exists(src):
+    for name in (src, dst):
+        security.assert_safe_store_path(security.store_path(name))
+        security.assert_safe_store_path(security.store_path(f"{name}.gpg"))
+    source_is_entry = store.entry_exists(src)
+    if not source_is_entry and not store.directory_exists(src):
         raise NotFound(f"{src} does not exist")
+    effective_dst = f"{dst}/{src.rsplit('/', 1)[-1]}" if store.directory_exists(dst) else dst
+    security.validate_pass_name(effective_dst)
+    if source_is_entry:
+        security.assert_path_allowed(src)
+        security.assert_path_allowed(effective_dst)
+    else:
+        security.assert_subtree_allowed(src)
+        security.assert_subtree_allowed(effective_dst)
     # Pre-check: pass mv/cp prompts on overwrite without --force; that would
     # hang us. Refuse cleanly if the destination is taken and force=False.
     if not force and (store.entry_exists(dst) or store.directory_exists(dst)):

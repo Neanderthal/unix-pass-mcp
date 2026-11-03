@@ -141,3 +141,10 @@ literal subtree such as `web/*` (or an ancestor subtree). Root administration
 requires an unrestricted store or `*`. Empty-list recipient removal follows the
 same checks. Symlinked descendants are rejected before any mutation. A nonempty
 allowlist containing only separators denies all paths.
+
+### Recursive moves and copies
+
+Directory `cp`/`mv` require complete subtree grants for the source and effective
+destination. Granting a directory name alone does not grant its descendants.
+When the destination already exists as a directory, authorization checks the
+resulting child path. Existing overwrite protection still requires `force=true`.
