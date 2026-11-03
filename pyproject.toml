@@ -1,6 +1,6 @@
 [project]
 name = "unix-pass-mcp"
-version = "0.2.0"
+version = "0.2.1"
 description = "Local MCP access to Unix pass/GPG with read-only defaults, path scopes, and TOTP"
 requires-python = ">=3.11"
 readme = "README.md"

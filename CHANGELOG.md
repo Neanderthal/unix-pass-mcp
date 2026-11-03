@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- Add model instructions to keep secret tool results out of assistant messages,
+  summaries, logs, and unrelated tool calls. MCP hosts may still retain raw tool
+  results in their transcripts; review host logging settings.
+
 ## 0.2.0
 
 - Migrate to official MCP SDK v2 with legacy and July 2026 stdio compatibility.

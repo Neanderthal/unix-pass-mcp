@@ -1,7 +1,7 @@
 # Release and registry publishing
 
-Version 0.2.0 is published on PyPI and in the MCP Registry. Verify both live
-records before announcing future releases.
+Version 0.2.0 is published on PyPI and in the MCP Registry. For each release,
+verify the current live records before announcing it.
 
 ## One-time PyPI authorization
 
@@ -26,10 +26,10 @@ repository.
 1. Align `pyproject.toml`, `src/unix_pass_mcp/__init__.py`, `server.json`, and the
    version-pinned client examples. Retain the README `mcp-name` comment required
    for PyPI package ownership verification by the MCP Registry.
-2. Run `uv run python scripts/check_release.py --tag v0.2.0`, lint, tests, build,
+2. Run `uv run python scripts/check_release.py --tag v<VERSION>`, lint, tests, build,
    and `uvx twine check --strict dist/*`. Confirm GitHub CI passes on the release
    commit across Python 3.11–3.13.
-3. Commit and push; publish a GitHub release tagged `v0.2.0`. Attach the wheel,
+3. Commit and push; publish a GitHub release tagged `v<VERSION>`. Attach the wheel,
    source distribution, `server.json`, checksum file, and demonstration assets.
 
 ## Automated publication
@@ -43,11 +43,11 @@ If GitHub publication preceded PyPI setup, enable the variable after setup and
 run the Release workflow manually with the existing tag:
 
 ```bash
-gh workflow run release.yml -f tag=v0.2.0
+gh workflow run release.yml -f tag=v<VERSION>
 ```
 
 Registry identity: `io.github.Neanderthal/unix-pass-mcp`.
-Verify the published package with a clean `uvx --from unix-pass-mcp==0.2.0`
+Verify the published package with a clean `uvx --from unix-pass-mcp==<VERSION>`
 installation and verify the registry record/version before marking the launch
 checklist complete. A successful build with skipped publication is not a PyPI release.
 
