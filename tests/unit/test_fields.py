@@ -85,7 +85,7 @@ def test_unset_field_returns_false_when_absent() -> None:
 def test_metadata_view_omits_password() -> None:
     entry = fields.parse("hunter2\nURL: x\n")
     view = fields.metadata_view(entry)
-    assert view == {"password_present": True, "fields": {"URL": "x"}, "raw_lines": 2}
+    assert view == {"password_present": True, "field_names": ["URL"], "raw_lines": 2}
     assert "hunter2" not in str(view)
 
 
@@ -115,3 +115,12 @@ def test_round_trip_property(text: str) -> None:
     twice = fields.parse(fields.serialize(once))
     assert once.password == twice.password
     assert once.lines == twice.lines
+
+
+def test_metadata_never_returns_arbitrary_field_secrets() -> None:
+    entry = fields.parse("password\nPassword: recovery-secret\nToken: api-secret\n")
+    assert fields.metadata_view(entry) == {
+        "password_present": True,
+        "field_names": ["Password", "Token"],
+        "raw_lines": 3,
+    }

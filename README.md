@@ -195,7 +195,7 @@ For account creation / profile filling workflows that combine `unix-pass-mcp` wi
 | `find` | Substring search over leaf names. No decryption. |
 | `show` | Decrypt and return one line of an entry (default = line 1 = password). Marked sensitive. |
 | `show_field` | Decrypt and return one named metadata field (`URL`, `Username`, `otpauth`, …). Case-insensitive. |
-| `show_metadata` | Decrypt and return only the entry shape (which fields exist, their values, line count). Password value is never returned. |
+| `show_metadata` | Decrypt and return only the entry shape (field names, password presence, and line count). Password value is never returned. |
 | `unlock_agent` | Pop a desktop password dialog (zenity/kdialog) and warm gpg-agent's cache via loopback pinentry. Optional `target` for multi-recipient stores — pass an explicit pass-name if a no-arg call returns `wrong_passphrase_or_decrypt_failed`, which can happen on legacy stores where the smallest entry is encrypted to a rotated subkey. The LLM never sees the passphrase. |
 | `grep` | Search inside the decrypted body of every entry. Slow + costly (decrypts permitted entries) — requires `confirm_decrypt_all=true`. Marked sensitive. Honours `PASS_MCP_ALLOWED_PATHS`. |
 | `otp` | Compute the current TOTP code from an entry's `otpauth://` line. Returns code + `seconds_remaining`. Marked sensitive. Native RFC 6238 — no `pass-otp` runtime dependency. |
@@ -339,3 +339,12 @@ of visible entries when path scoping is active. Remote URLs omit userinfo, query
 parameters, and fragments. Git tools operate on the whole repository and require
 unrestricted access (no path allowlist, or an explicit `*` grant); partial path
 grants cannot authorize git history or repository-wide network operations.
+
+### Structural metadata and sensitive results
+
+`show_metadata` returns `field_names`, `password_present`, and `raw_lines`. It never
+returns field values, passwords, free text, or OTP URIs. This replaces the former
+`fields` mapping. Use `show_field` for an explicitly sensitive field read.
+Both field-edit tools advertise sensitive output because simulations include the
+complete decrypted before/after bodies. Custom sensitive metadata is a host hint,
+not a protocol guarantee against logging or caching. Search queries are not audited.

@@ -55,7 +55,7 @@ def test_show_metadata_does_not_leak_password(real_store: Path) -> None:
     _seed(real_store, "github.com", "supersecret\nURL: x\n")
     result = server.show_metadata("github.com")
     assert "supersecret" not in str(result)
-    assert result["fields"] == {"URL": "x"}
+    assert result["field_names"] == ["URL"]
 
 
 def test_find_against_real_store(real_store: Path) -> None:

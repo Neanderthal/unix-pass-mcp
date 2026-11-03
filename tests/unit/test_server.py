@@ -135,7 +135,7 @@ def test_show_metadata_omits_password(stub_pass: dict[str, Any], initialized_sto
     result = server.show_metadata("site")
     assert "password_present" in result
     assert result["password_present"] is True
-    assert result["fields"] == {"URL": "https://x"}
+    assert result["field_names"] == ["URL"]
     assert "supersecret" not in str(result)
 
 

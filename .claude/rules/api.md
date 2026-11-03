@@ -156,3 +156,12 @@ of visible entries when path scoping is active. Remote URLs omit userinfo, query
 parameters, and fragments. Git tools operate on the whole repository and require
 unrestricted access (no path allowlist, or an explicit `*` grant); partial path
 grants cannot authorize git history or repository-wide network operations.
+
+### Structural metadata and sensitive results
+
+`show_metadata` returns `field_names`, `password_present`, and `raw_lines`. It never
+returns field values, passwords, free text, or OTP URIs. This replaces the former
+`fields` mapping. Use `show_field` for an explicitly sensitive field read.
+Both field-edit tools advertise sensitive output because simulations include the
+complete decrypted before/after bodies. Custom sensitive metadata is a host hint,
+not a protocol guarantee against logging or caching. Search queries are not audited.

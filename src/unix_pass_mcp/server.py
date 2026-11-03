@@ -110,7 +110,7 @@ def find_entries(query: str, subfolder: str | None = None) -> dict[str, Any]:
         return {"names": [], "count": 0, "query": query}
     sub = security.validate_subfolder(subfolder)
     names = store.find_names(query, sub)
-    audit.log("find", name=sub, query=query, count=len(names))
+    audit.log("find", name=sub, query_len=len(query), count=len(names))
     return {"names": names, "count": len(names), "query": query, "subfolder": sub}
 
 
@@ -208,8 +208,8 @@ def unlock_agent(target: str | None = None) -> dict[str, object]:
 @mcp.tool(
     name="show_metadata",
     description=(
-        "Decrypt the entry but return only its non-sensitive shape: which metadata "
-        "fields exist (with their values), whether a password is present, and the "
+        "Decrypt the entry but return only its shape: which metadata "
+        "field names exist, whether a password is present, and the "
         "raw line count. Useful to inspect entry structure without surfacing the password."
     ),
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False),
@@ -330,6 +330,7 @@ def insert_multiline(name: str, body: str, force: bool = False) -> dict[str, Any
         "agent dry-runs. Requires PASS_MCP_ALLOW_WRITES=1 (also for simulate)."
     ),
     annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True),
+    meta={"sensitive": True},
 )
 def set_field(name: str, field: str, value: str, simulate: bool = False) -> dict[str, Any]:
     security.require_writes()
@@ -373,6 +374,7 @@ def set_field(name: str, field: str, value: str, simulate: bool = False) -> dict
         "Pass `simulate=true` for a dry-run. Requires PASS_MCP_ALLOW_WRITES=1."
     ),
     annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True),
+    meta={"sensitive": True},
 )
 def unset_field(name: str, field: str, simulate: bool = False) -> dict[str, Any]:
     security.require_writes()

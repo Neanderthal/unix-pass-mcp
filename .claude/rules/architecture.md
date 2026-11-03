@@ -57,7 +57,7 @@ All tools are async (FastMCP handles transport). Sensitive return values carry `
 | `find` | `query` | `[pass-name, ...]` | Wraps `pass find` |
 | `show` | `name`, `line=1` | `{value, sensitive: true}` | Default returns line 1 = password |
 | `show_field` | `name`, `field` | `{value}` or `{value: null}` | Parses `Key: value`, case-insensitive key |
-| `show_metadata` | `name` | `{password_present: bool, fields: {k:v}, raw_lines: int}` | Never returns the password itself |
+| `show_metadata` | `name` | `{password_present: bool, field_names: [k], raw_lines: int}` | Never returns the password itself |
 | `grep` | `pattern`, `subfolder?`, `confirm_decrypt_all=false` | `[{name, line}]` | Refuses unless confirmed; warns about cost |
 | `otp` | `name` | `{code, seconds_remaining}` | Only if `pass-otp` installed; else 501 |
 
@@ -267,3 +267,12 @@ of visible entries when path scoping is active. Remote URLs omit userinfo, query
 parameters, and fragments. Git tools operate on the whole repository and require
 unrestricted access (no path allowlist, or an explicit `*` grant); partial path
 grants cannot authorize git history or repository-wide network operations.
+
+### Structural metadata and sensitive results
+
+`show_metadata` returns `field_names`, `password_present`, and `raw_lines`. It never
+returns field values, passwords, free text, or OTP URIs. This replaces the former
+`fields` mapping. Use `show_field` for an explicitly sensitive field read.
+Both field-edit tools advertise sensitive output because simulations include the
+complete decrypted before/after bodies. Custom sensitive metadata is a host hint,
+not a protocol guarantee against logging or caching. Search queries are not audited.

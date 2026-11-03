@@ -143,6 +143,6 @@ def metadata_view(entry: ParsedEntry) -> dict[str, object]:
     """Safe projection for `show_metadata`: no password, no free-text bodies."""
     return {
         "password_present": bool(entry.password),
-        "fields": entry.fields,
+        "field_names": list(entry.fields),
         "raw_lines": len(entry.lines) + 1,  # +1 for password line
     }
