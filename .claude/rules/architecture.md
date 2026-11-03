@@ -291,3 +291,7 @@ Tool failures return `isError: true` with structured content
 cancelled/failed unlock attempts are errors at that boundary. Schema errors
 return `invalid_argument` without echoing submitted values. Tools that can
 overwrite or remove data advertise `destructiveHint: true`, including force modes.
+
+Git status uses NUL-delimited porcelain v2 records. Rename records include
+`original_path`; rename scores and merge-stage metadata are not included in
+`path`. Filenames containing spaces, tabs, or newlines remain intact.

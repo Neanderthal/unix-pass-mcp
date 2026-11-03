@@ -186,3 +186,18 @@ def test_git_operations_refuse_partial_path_scope(monkeypatch: pytest.MonkeyPatc
     for operation in (git_cmd.status, git_cmd.log, git_cmd.pull, git_cmd.push):
         with pytest.raises(PathNotAllowed):
             operation()
+
+
+def test_status_parses_nul_separated_rename_and_unmerged_paths() -> None:
+    text = (
+        "# branch.head main\0"
+        "2 R. N... 100644 100644 100644 abc def R100 new name.gpg\0old name.gpg\0"
+        "u UU N... 100644 100644 100644 100644 abc def ghi conflict.gpg\0"
+        "? name\nwith-newline.gpg\0"
+    )
+    result = git_cmd.parse_status_porcelain(text)
+    assert result.dirty_files == [
+        {"status": "R.", "path": "new name.gpg", "original_path": "old name.gpg"},
+        {"status": "UU", "path": "conflict.gpg"},
+        {"status": "??", "path": "name\nwith-newline.gpg"},
+    ]

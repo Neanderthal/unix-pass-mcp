@@ -64,7 +64,7 @@ def test_git_status_returns_structured_info(
     stub_pass: dict[str, Any], initialized_store: Path
 ) -> None:
     (initialized_store / ".git").mkdir()
-    stub_pass["responses"][("git", "status", "--porcelain=v2", "--branch")] = (
+    stub_pass["responses"][("git", "status", "--porcelain=v2", "--branch", "-z")] = (
         "# branch.head main\n# branch.upstream origin/main\n# branch.ab +0 -0\n"
     )
     result = server.git_status()
@@ -78,7 +78,7 @@ def test_git_status_returns_structured_info(
 
 def test_git_status_reports_dirty(stub_pass: dict[str, Any], initialized_store: Path) -> None:
     (initialized_store / ".git").mkdir()
-    stub_pass["responses"][("git", "status", "--porcelain=v2", "--branch")] = (
+    stub_pass["responses"][("git", "status", "--porcelain=v2", "--branch", "-z")] = (
         "# branch.head main\n1 .M N... 100644 100644 100644 abc def changed.gpg\n? new.gpg\n"
     )
     result = server.git_status()

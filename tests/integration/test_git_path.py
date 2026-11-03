@@ -129,3 +129,16 @@ def test_git_push_pull_against_local_bare_remote(
     assert pull_result["ok"] is True
     # The "up to date" message may live on stdout or stderr depending on the
     # git version; we only care that the operation succeeded.
+
+
+def test_git_status_reports_rename_paths_without_score_prefix(real_store: Path) -> None:
+    _git_init_store(real_store)
+    server.insert("before", "synthetic")
+    subprocess.run(
+        ["git", "-C", str(real_store), "mv", "before.gpg", "after.gpg"],
+        check=True,
+        timeout=5,
+    )
+    assert server.git_status()["dirty_files"] == [
+        {"status": "R.", "path": "after.gpg", "original_path": "before.gpg"}
+    ]

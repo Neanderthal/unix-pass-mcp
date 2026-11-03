@@ -178,3 +178,7 @@ overwrite or remove data advertise `destructiveHint: true`, including force mode
 `PASS_MCP_TIMEOUT_SECONDS` sets the default subprocess timeout. It must be a
 positive finite number; invalid values fail before command execution. Explicit
 operation budgets (search, key administration, and network operations) override it.
+
+Git status uses NUL-delimited porcelain v2 records. Rename records include
+`original_path`; rename scores and merge-stage metadata are not included in
+`path`. Filenames containing spaces, tabs, or newlines remain intact.

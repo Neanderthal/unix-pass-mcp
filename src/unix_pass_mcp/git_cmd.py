@@ -59,7 +59,9 @@ def parse_status_porcelain(text: str) -> StatusInfo:
     behind = 0
     dirty: list[dict[str, str]] = []
 
-    for raw in text.splitlines():
+    nul_separated = "\0" in text
+    records = iter(text.split("\0") if nul_separated else text.splitlines())
+    for raw in records:
         if not raw:
             continue
         if raw.startswith("# branch.head "):
@@ -74,12 +76,17 @@ def parse_status_porcelain(text: str) -> StatusInfo:
                 ahead = int(match.group(1))
                 behind = int(match.group(2))
         elif raw.startswith(("1 ", "2 ", "u ")):
-            # Ordinary changed / renamed / unmerged entry. Path is at the end.
-            parts = raw.split(" ", 8)
-            if len(parts) >= 9:
-                xy = parts[1]  # e.g. "M." or ".M" or "MM"
-                path = parts[8]
-                dirty.append({"status": xy, "path": path})
+            field_count = {"1": 8, "2": 9, "u": 10}[raw[0]]
+            parts = raw.split(" ", field_count)
+            if len(parts) == field_count + 1:
+                path = parts[field_count]
+                item = {"status": parts[1], "path": path}
+                if raw.startswith("2 "):
+                    if nul_separated:
+                        item["original_path"] = next(records, "")
+                    elif "\t" in path:
+                        item["path"], item["original_path"] = path.split("\t", 1)
+                dirty.append(item)
         elif raw.startswith("? "):
             dirty.append({"status": "??", "path": raw[2:]})
 
@@ -95,7 +102,7 @@ def parse_status_porcelain(text: str) -> StatusInfo:
 
 def status() -> StatusInfo:
     assert_git_repo()
-    result = pass_cli.run_or_raise(["git", "status", "--porcelain=v2", "--branch"])
+    result = pass_cli.run_or_raise(["git", "status", "--porcelain=v2", "--branch", "-z"])
     return parse_status_porcelain(result.stdout)
 
 
