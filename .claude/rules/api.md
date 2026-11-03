@@ -174,3 +174,7 @@ Tool failures return `isError: true` with structured content
 cancelled/failed unlock attempts are errors at that boundary. Schema errors
 return `invalid_argument` without echoing submitted values. Tools that can
 overwrite or remove data advertise `destructiveHint: true`, including force modes.
+
+`PASS_MCP_TIMEOUT_SECONDS` sets the default subprocess timeout. It must be a
+positive finite number; invalid values fail before command execution. Explicit
+operation budgets (search, key administration, and network operations) override it.

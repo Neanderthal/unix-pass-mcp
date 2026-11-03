@@ -50,3 +50,28 @@ def test_version_regex_matches_pass_banner() -> None:
     match = pass_cli._VERSION_RE.search(banner)
     assert match is not None
     assert match.group(0) == "v1.7.4"
+
+
+def test_default_subprocess_timeout_honors_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    import subprocess
+    from unittest.mock import Mock
+
+    monkeypatch.setenv("PASS_MCP_TIMEOUT_SECONDS", "2.5")
+    monkeypatch.setattr(pass_cli, "find_pass_binary", lambda: "/bin/pass")
+    runner = Mock(return_value=subprocess.CompletedProcess([], 0, stdout="", stderr=""))
+    monkeypatch.setattr(pass_cli.subprocess, "run", runner)
+    pass_cli.run_or_raise(["show", "site"])
+    assert runner.call_args.kwargs["timeout"] == 2.5
+    pass_cli.run_or_raise(["show", "site"], timeout=7)
+    assert runner.call_args.kwargs["timeout"] == 7
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "nan", "inf", "bad"])
+def test_invalid_default_timeout_fails_before_subprocess(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    from unix_pass_mcp.errors import StoreMisconfigured
+
+    monkeypatch.setenv("PASS_MCP_TIMEOUT_SECONDS", value)
+    with pytest.raises(StoreMisconfigured):
+        pass_cli.run(["show", "site"])

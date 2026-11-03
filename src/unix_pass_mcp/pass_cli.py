@@ -85,7 +85,7 @@ def run(
     args: list[str],
     *,
     stdin: str | None = None,
-    timeout: float = 15.0,
+    timeout: float | None = None,
     env_extra: Mapping[str, str] | None = None,
     check: bool = False,
 ) -> CommandResult:
@@ -94,6 +94,7 @@ def run(
     Never raises on non-zero exit unless `check=True`; callers map exit codes
     to specific PassError subclasses where they have context.
     """
+    timeout = configured_timeout() if timeout is None else timeout
     binary = find_pass_binary()
     full = [binary, *args]
     env = build_env(env_extra)
@@ -225,7 +226,7 @@ def run_or_raise(
     args: list[str],
     *,
     stdin: str | None = None,
-    timeout: float = 15.0,
+    timeout: float | None = None,
 ) -> CommandResult:
     """Run pass and raise the appropriate PassError on non-zero exit."""
     result = run(args, stdin=stdin, timeout=timeout)

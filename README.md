@@ -348,3 +348,7 @@ returns field values, passwords, free text, or OTP URIs. This replaces the forme
 Both field-edit tools advertise sensitive output because simulations include the
 complete decrypted before/after bodies. Custom sensitive metadata is a host hint,
 not a protocol guarantee against logging or caching. Search queries are not audited.
+
+`PASS_MCP_TIMEOUT_SECONDS` sets the default subprocess timeout. It must be a
+positive finite number; invalid values fail before command execution. Explicit
+operation budgets (search, key administration, and network operations) override it.
