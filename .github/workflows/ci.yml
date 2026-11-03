@@ -38,6 +38,9 @@ jobs:
           uv run ruff check
           uv run ruff format --check
 
+      - name: Check release metadata
+        run: uv run python scripts/check_release.py
+
       - name: Unit tests
         run: uv run pytest -q tests/unit
 

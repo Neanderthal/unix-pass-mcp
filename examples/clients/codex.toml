@@ -1,0 +1,9 @@
+# Merge this table into ~/.codex/config.toml.
+# Requires uv, pass, GnuPG, and an initialized store. All operations start read-only.
+[mcp_servers.unix-pass]
+command = "uvx"
+args = ["--from", "git+https://github.com/Neanderthal/unix-pass-mcp@v0.2.0", "unix-pass-mcp"]
+env_vars = ["DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"]
+
+[mcp_servers.unix-pass.env]
+PASS_MCP_ALLOWED_PATHS = "web/*"

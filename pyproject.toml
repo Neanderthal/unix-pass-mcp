@@ -1,7 +1,7 @@
 [project]
 name = "unix-pass-mcp"
 version = "0.2.0"
-description = "MCP server for the Unix `pass` password manager"
+description = "Local MCP access to Unix pass/GPG with read-only defaults, path scopes, and TOTP"
 requires-python = ">=3.11"
 readme = "README.md"
 license = { text = "MIT" }
@@ -11,6 +11,21 @@ dependencies = [
     "pydantic>=2.13,<3",
     "typing-extensions>=4.9",
 ]
+
+keywords = ["mcp", "password-store", "pass", "gnupg", "totp"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security :: Cryptography",
+]
+
+[project.urls]
+Homepage = "https://github.com/Neanderthal/unix-pass-mcp"
+Documentation = "https://github.com/Neanderthal/unix-pass-mcp#readme"
+Repository = "https://github.com/Neanderthal/unix-pass-mcp"
+Issues = "https://github.com/Neanderthal/unix-pass-mcp/issues"
 
 [project.scripts]
 unix-pass-mcp = "unix_pass_mcp.server:main"

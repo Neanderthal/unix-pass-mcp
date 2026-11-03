@@ -1,0 +1,20 @@
+# Changelog
+
+## 0.2.0
+
+- Migrate to official MCP SDK v2 with legacy and July 2026 stdio compatibility.
+- Publish explicit result schemas for all 24 tools and preserve structured error
+  codes across the MCP boundary.
+- Scope search before decryption, reject symlink paths, and enforce subtree grants
+  for recipient changes and recursive copy/move operations.
+- Return field names without values from `show_metadata`; callers using the former
+  `fields` mapping must switch to `field_names` or an explicit `show_field` read.
+- Require unrestricted store access for repository-wide git operations and redact
+  credentials from remote URLs.
+- Fix duplicate-field updates, OTP-only rotation, git rename/conflict parsing,
+  configured timeouts, and subprocess cancellation.
+- Add versioned installation examples, registry metadata, release automation, and
+  a reproducible demonstration using only synthetic credentials.
+
+This is a beta release. Linux is the tested platform. Local storage does not keep
+returned credentials out of the AI host/model; review scope and logging policy.

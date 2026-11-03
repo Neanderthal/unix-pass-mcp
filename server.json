@@ -1,0 +1,33 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Neanderthal/unix-pass-mcp",
+  "title": "Unix pass",
+  "description": "Local MCP access to Unix pass/GPG with read-only defaults, path scopes, and TOTP.",
+  "repository": {
+    "url": "https://github.com/Neanderthal/unix-pass-mcp",
+    "source": "github"
+  },
+  "version": "0.2.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "unix-pass-mcp",
+      "version": "0.2.0",
+      "runtimeHint": "uvx",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        {
+          "name": "PASS_MCP_ALLOWED_PATHS",
+          "description": "Comma-separated entry globs. Scope the server to entries you intend to expose.",
+          "default": "web/*",
+          "isRequired": false
+        },
+        {
+          "name": "PASSWORD_STORE_DIR",
+          "description": "Optional absolute password-store path; defaults to the user's ~/.password-store.",
+          "isRequired": false
+        }
+      ]
+    }
+  ]
+}

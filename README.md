@@ -1,3 +1,5 @@
+<!-- mcp-name: io.github.Neanderthal/unix-pass-mcp -->
+
 <div align="center">
 
 ```
@@ -9,7 +11,7 @@
  ╚═════╝ ╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝    ╚═╝     ╚═╝  ╚═╝╚══════╝╚══════╝    ╚═╝     ╚═╝ ╚═════╝╚═╝
 ```
 
-**The Unix [`pass`](https://www.passwordstore.org/) password manager — exposed over the Model Context Protocol.**
+**Connect your existing Unix [`pass`](https://www.passwordstore.org/)/GPG store to AI tools.**
 
 Read-only by default. Writes, key administration, and network ops behind explicit env opt-ins.
 Single-chokepoint subprocess. Strict input validation. No shell, no clipboard, no secrets in logs.
@@ -25,7 +27,8 @@ Single-chokepoint subprocess. Strict input validation. No shell, no clipboard, n
 
 > **Status — M5 complete.** Read · safe-write · key administration · TOTP/OTP · git · hardening surfaces all shipped.
 > **24 tools with unit, real-GPG integration, and stdio protocol regression suites.**
-> Distribution (M6) is next on the [roadmap](./ROADMAP.md).
+> See [installation examples](docs/installation.md), the [demo](docs/demo.md), and
+> [release/publishing instructions](docs/releasing.md).
 
 ## Table of contents
 
@@ -58,16 +61,18 @@ See [`.claude/rules/architecture.md`](./.claude/rules/architecture.md) for the f
 
 ## Quickstart
 
+Requires Python 3.11+, [`uv`](https://docs.astral.sh/uv/), `pass`, GnuPG, and an initialized store.
+Install directly from the versioned GitHub source:
+
 ```bash
-# 1. Install
-uv pip install .
-
-# 2. Run (speaks MCP over stdio)
-uv run unix-pass-mcp
-
-# 3. Wire into Claude Code
-claude mcp add pass -- uv run --directory /absolute/path/to/unix-pass-mcp unix-pass-mcp
+claude mcp add unix-pass -e 'PASS_MCP_ALLOWED_PATHS=web/*' -- \
+  uvx --from git+https://github.com/Neanderthal/unix-pass-mcp@v0.2.0 unix-pass-mcp
 ```
+
+Copy-paste configurations: [Codex](examples/clients/codex.toml),
+[Claude Code](examples/clients/claude-code.sh),
+[Claude Desktop](examples/clients/claude-desktop.json).
+For source-checkout development and PyPI availability, see [installation](docs/installation.md).
 
 That gets you the **read-only** surface. To enable mutations:
 
