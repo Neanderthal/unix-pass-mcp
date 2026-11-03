@@ -72,17 +72,17 @@ See [`.claude/rules/architecture.md`](./.claude/rules/architecture.md) for the f
 ## Quickstart
 
 Requires Python 3.11+, [`uv`](https://docs.astral.sh/uv/), `pass`, GnuPG, and an initialized store.
-Install directly from the versioned GitHub source:
+Install the published PyPI release:
 
 ```bash
 claude mcp add unix-pass -e 'PASS_MCP_ALLOWED_PATHS=web/*' -- \
-  uvx --from git+https://github.com/Neanderthal/unix-pass-mcp@v0.2.0 unix-pass-mcp
+  uvx --from unix-pass-mcp==0.2.0 unix-pass-mcp
 ```
 
 Copy-paste configurations: [Codex](examples/clients/codex.toml),
 [Claude Code](examples/clients/claude-code.sh),
 [Claude Desktop](examples/clients/claude-desktop.json).
-For source-checkout development and PyPI availability, see [installation](docs/installation.md).
+For source-checkout development and other client setup details, see [installation](docs/installation.md).
 
 That gets you the **read-only** surface. To enable mutations:
 

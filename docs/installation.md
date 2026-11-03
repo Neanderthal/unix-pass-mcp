@@ -4,16 +4,23 @@ Requires Python 3.11+, `uv`, `pass`, GnuPG, and an initialized password store.
 Linux is the tested platform. Store files remain local, but secrets returned by
 MCP tools become available to your AI host and model. Start with a throwaway store.
 
-## Install from GitHub
+## Install the PyPI release
 
-The client examples pin the GitHub release source so they work independently of
-PyPI publication:
+The versioned PyPI package is the recommended install:
+
+```bash
+uvx --from unix-pass-mcp==0.2.0 unix-pass-mcp
+```
+
+The process speaks MCP over stdio; running it directly waits for an MCP client.
+
+## Install from GitHub source
+
+Use the tagged source when testing the repository release directly:
 
 ```bash
 uvx --from git+https://github.com/Neanderthal/unix-pass-mcp@v0.2.0 unix-pass-mcp
 ```
-
-The process speaks MCP over stdio; running it directly waits for an MCP client.
 
 ## Codex
 
@@ -37,19 +44,6 @@ Merge the `mcpServers` entry from
 [claude-desktop.json](../examples/clients/claude-desktop.json) into your existing
 Desktop configuration, then restart Desktop. If it cannot find `uvx`, replace
 `command` with the absolute path printed by `command -v uvx`.
-
-## PyPI package
-
-PyPI publishing is configured through the release workflow. Confirm that
-[version 0.2.0 exists on PyPI](https://pypi.org/project/unix-pass-mcp/0.2.0/)
-before using the package command:
-
-```bash
-uvx --from unix-pass-mcp==0.2.0 unix-pass-mcp
-```
-
-Once published, replace the GitHub URL in each example's `--from` argument with
-`unix-pass-mcp==0.2.0`. The executable argument stays `unix-pass-mcp`.
 
 ## Scope and GPG unlock
 

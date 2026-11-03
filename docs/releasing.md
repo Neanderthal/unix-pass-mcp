@@ -1,12 +1,11 @@
 # Release and registry publishing
 
-Version 0.2.0 has a PyPI package definition, MCP Registry manifest, and release
-workflow. Their presence is not proof of publication. Check the live PyPI and
-registry records before announcing availability.
+Version 0.2.0 is published on PyPI and in the MCP Registry. Verify both live
+records before announcing future releases.
 
 ## One-time PyPI authorization
 
-Configure a pending GitHub Trusted Publisher at
+For a first release, configure a pending GitHub Trusted Publisher at
 <https://pypi.org/manage/account/publishing/> using:
 
 | Field | Value |
@@ -17,11 +16,10 @@ Configure a pending GitHub Trusted Publisher at
 | Workflow filename | `release.yml` |
 | Environment | `pypi` |
 
-Use the matching `pypi` GitHub environment. After the publisher is configured,
-set the repository Actions variable `PYPI_PUBLISH_ENABLED=true`. Until then,
-release builds run but PyPI/registry publication jobs are deliberately skipped.
-This keeps a GitHub source release possible before the account setup is complete.
-Never store a PyPI password or API token in the repository.
+The publisher is now configured for this project. Use the matching `pypi`
+GitHub environment and keep the repository Actions variable
+`PYPI_PUBLISH_ENABLED=true`. Never store a PyPI password or API token in the
+repository.
 
 ## Prepare a release
 
