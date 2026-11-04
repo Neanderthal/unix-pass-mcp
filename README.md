@@ -294,9 +294,9 @@ This server does not yet provide a hidden, server-side handoff from `pass` to a
 local application. The `show` tool returns the requested value to the MCP host
 and model. Do not ask an agent to run `pass show` through a shell as a workaround:
 that bypasses this server's path checks and audit policy, and may expose the
-output in tool history. A safe handoff needs a named, preconfigured application
-target implemented by the server; the model must not supply an executable or
-arbitrary command arguments.
+output in tool history. Generic handoff needs a local client/broker path that
+keeps the secret out of the assistant transcript, or an explicit user-mediated
+transfer. MCP tool descriptions alone cannot provide that channel.
 
 ---
 

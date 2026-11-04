@@ -197,8 +197,10 @@ There is no server-side hidden handoff tool yet. Do not invoke the system
 `pass` command through a shell tool to retrieve a secret; that bypasses the
 MCP server's path checks and audit policy. The existing `show` tool returns the
 secret to the model, so use it only in a user-authorized workflow where that
-exposure is acceptable. A future direct handoff must use a named, server-side
-allowlisted target and return status only.
+exposure is acceptable. A universal hidden handoff needs cooperation from the
+MCP host or a local broker so the secret can reach the consumer without being
+returned to the assistant. Until then, do not claim that tool instructions or
+sensitive metadata keep the value out of the model transcript.
 
 ## 8. Handling site-specific resistance
 

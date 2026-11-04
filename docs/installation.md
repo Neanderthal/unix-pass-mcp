@@ -64,9 +64,10 @@ the server; use their actual session values rather than copying somebody else's.
 This server currently returns secret values through MCP tools such as `show`;
 the host and model can therefore receive them. It has no server-side application
 handoff tool yet. Do not work around this by asking an agent to run `pass show`
-in a shell: that bypasses this server's path scope and audit policy. A future
-handoff should use a named, preconfigured target and return only an operation
-status, never the secret or application output that might contain it.
+in a shell: that bypasses this server's path scope and audit policy. A universal
+handoff needs a local client/broker channel that keeps the secret out of the
+assistant transcript, or an explicit user-mediated transfer. Tool instructions
+and sensitive-result metadata do not create such a channel.
 
 ## Develop from a checkout
 
