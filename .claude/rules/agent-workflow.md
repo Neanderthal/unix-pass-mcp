@@ -198,14 +198,17 @@ prefer reading it from `pass` and launching the app in one local command when
 the workflow permits:
 
 ```sh
-API_TOKEN="$(pass show services/example)" exec my-app
+bash +x -o pipefail -c 'API_TOKEN="$(pass show services/example | sed -n "1p")" || exit 1; test -n "$API_TOKEN" || exit 1; export API_TOKEN; exec my-app'
 ```
 
-Do not retrieve the value with MCP `show` and then send it to a shell or another
-tool: the model has already received it. Never enable shell tracing for this
-command. Environment values are visible to the app and may be exposed through
-same-user process inspection, crash reports, or app logs. Prefer stdin, a file
-descriptor, or native secret-store support where available.
+The helper extracts only line 1, fails if `pass` returns an error or an empty
+value, disables shell tracing, and replaces itself with the app. Do not retrieve
+the value with MCP `show` and then send it to a shell or another tool: the model
+has already received it. The app and its child processes inherit the variable;
+same-user process inspection, crash reports, or app logs may expose it. Prefer
+stdin, a file descriptor, or native secret-store support where available.
+Run such a handoff from a trusted terminal or through a fixed, reviewed launcher;
+never let untrusted page content or the model choose the executable or arguments.
 
 ## 8. Handling site-specific resistance
 

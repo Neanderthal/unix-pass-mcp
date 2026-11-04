@@ -65,17 +65,19 @@ For a trusted local CLI that accepts a credential through an environment
 variable, read it from `pass` and start the application in the same command:
 
 ```sh
-API_TOKEN="$(pass show services/example)" exec my-app
+bash +x -o pipefail -c 'API_TOKEN="$(pass show services/example | sed -n "1p")" || exit 1; test -n "$API_TOKEN" || exit 1; export API_TOKEN; exec my-app'
 ```
 
-The value goes to the app without appearing in the model conversation or
-terminal output. The command text, not the expanded value, is normally what the
-shell records in history. Do not enable shell tracing (`set -x`), which can
-print expanded values. The app and its child processes inherit the variable.
-Process inspection by the same user, crash reports, or app logs may expose it.
-Prefer stdin, a file descriptor, or native secret-store support when available.
-Do not call MCP `show` and then forward its result to another tool: the model
-has already received that value.
+The shell filters the decrypted record to its first line, checks that `pass`
+succeeded and the value is nonempty, then exports only that value to the app.
+`+x` disables tracing in the helper shell, and `exec` replaces it with the app.
+The command text, not the expanded value, is normally what shell history records.
+The app and its child processes inherit the variable. Process inspection by the
+same user, crash reports, or app logs may expose it. Prefer stdin, a file
+descriptor, or native secret-store support when available. Do not call MCP
+`show` and forward its result to another tool: the model has already received it.
+Run this from a trusted terminal, or use a fixed, reviewed launcher. Do not let
+a model choose the executable or arguments for a secret-bearing command.
 
 ## Develop from a checkout
 
