@@ -288,25 +288,15 @@ Standard `pass` env vars are passed through (`PASSWORD_STORE_DIR`, `PASSWORD_STO
 
 The server instructions tell the model to treat returned secrets as confidential and never repeat them in responses, summaries, logs, or unrelated tool calls. This is guidance for the model, not a technical logging boundary: an MCP client may still store raw tool results in its conversation transcript. Review and configure the host's transcript and logging policy accordingly.
 
-### Pass a secret directly to a local application
+### Passing secrets to local applications
 
-For a trusted local CLI that requires an environment variable, read the secret
-from `pass` and start the application in one command:
-
-```sh
-bash +x -o pipefail -c 'API_TOKEN="$(pass show services/example | sed -n "1p")" || exit 1; test -n "$API_TOKEN" || exit 1; export API_TOKEN; exec my-app'
-```
-
-The shell filters the decrypted record to its first line, checks that `pass`
-succeeded and the value is nonempty, then exports only that value to the app.
-`+x` disables tracing in the helper shell, and `exec` replaces it with the app.
-The app and its child processes inherit the variable. Process inspection by the
-same user, crash reports, or app logs may expose it. Prefer stdin, a file
-descriptor, or native secret-store support when available. Do not fetch the
-value with MCP `show` and forward it through another tool; the model has already
-received it. Run this from a trusted terminal, or expose it through a fixed,
-reviewed launcher. Do not let a model choose the executable or arguments for a
-secret-bearing command.
+This server does not yet provide a hidden, server-side handoff from `pass` to a
+local application. The `show` tool returns the requested value to the MCP host
+and model. Do not ask an agent to run `pass show` through a shell as a workaround:
+that bypasses this server's path checks and audit policy, and may expose the
+output in tool history. A safe handoff needs a named, preconfigured application
+target implemented by the server; the model must not supply an executable or
+arbitrary command arguments.
 
 ---
 

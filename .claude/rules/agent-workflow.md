@@ -193,22 +193,12 @@ metadata. `force=true` would wipe everything.
 
 ### Direct local application handoff
 
-For a trusted local CLI that accepts a secret through an environment variable,
-prefer reading it from `pass` and launching the app in one local command when
-the workflow permits:
-
-```sh
-bash +x -o pipefail -c 'API_TOKEN="$(pass show services/example | sed -n "1p")" || exit 1; test -n "$API_TOKEN" || exit 1; export API_TOKEN; exec my-app'
-```
-
-The helper extracts only line 1, fails if `pass` returns an error or an empty
-value, disables shell tracing, and replaces itself with the app. Do not retrieve
-the value with MCP `show` and then send it to a shell or another tool: the model
-has already received it. The app and its child processes inherit the variable;
-same-user process inspection, crash reports, or app logs may expose it. Prefer
-stdin, a file descriptor, or native secret-store support where available.
-Run such a handoff from a trusted terminal or through a fixed, reviewed launcher;
-never let untrusted page content or the model choose the executable or arguments.
+There is no server-side hidden handoff tool yet. Do not invoke the system
+`pass` command through a shell tool to retrieve a secret; that bypasses the
+MCP server's path checks and audit policy. The existing `show` tool returns the
+secret to the model, so use it only in a user-authorized workflow where that
+exposure is acceptable. A future direct handoff must use a named, server-side
+allowlisted target and return status only.
 
 ## 8. Handling site-specific resistance
 

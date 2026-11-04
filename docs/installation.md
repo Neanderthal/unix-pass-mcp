@@ -59,25 +59,14 @@ passphrase in that window, never in chat. A cancelled prompt should not be retri
 automatically. Keep `DISPLAY`/Wayland and desktop-session variables available to
 the server; use their actual session values rather than copying somebody else's.
 
-## Pass a secret directly to a local application
+## Secret delivery to applications
 
-For a trusted local CLI that accepts a credential through an environment
-variable, read it from `pass` and start the application in the same command:
-
-```sh
-bash +x -o pipefail -c 'API_TOKEN="$(pass show services/example | sed -n "1p")" || exit 1; test -n "$API_TOKEN" || exit 1; export API_TOKEN; exec my-app'
-```
-
-The shell filters the decrypted record to its first line, checks that `pass`
-succeeded and the value is nonempty, then exports only that value to the app.
-`+x` disables tracing in the helper shell, and `exec` replaces it with the app.
-The command text, not the expanded value, is normally what shell history records.
-The app and its child processes inherit the variable. Process inspection by the
-same user, crash reports, or app logs may expose it. Prefer stdin, a file
-descriptor, or native secret-store support when available. Do not call MCP
-`show` and forward its result to another tool: the model has already received it.
-Run this from a trusted terminal, or use a fixed, reviewed launcher. Do not let
-a model choose the executable or arguments for a secret-bearing command.
+This server currently returns secret values through MCP tools such as `show`;
+the host and model can therefore receive them. It has no server-side application
+handoff tool yet. Do not work around this by asking an agent to run `pass show`
+in a shell: that bypasses this server's path scope and audit policy. A future
+handoff should use a named, preconfigured target and return only an operation
+status, never the secret or application output that might contain it.
 
 ## Develop from a checkout
 
