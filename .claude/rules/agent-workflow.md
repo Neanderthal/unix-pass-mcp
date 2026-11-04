@@ -191,6 +191,22 @@ metadata. `force=true` would wipe everything.
 
 ---
 
+### Direct local application handoff
+
+For a trusted local CLI that accepts a secret through an environment variable,
+prefer reading it from `pass` and launching the app in one local command when
+the workflow permits:
+
+```sh
+API_TOKEN="$(pass show services/example)" exec my-app
+```
+
+Do not retrieve the value with MCP `show` and then send it to a shell or another
+tool: the model has already received it. Never enable shell tracing for this
+command. Environment values are visible to the app and may be exposed through
+same-user process inspection, crash reports, or app logs. Prefer stdin, a file
+descriptor, or native secret-store support where available.
+
 ## 8. Handling site-specific resistance
 
 The agent must adapt without spamming retries.

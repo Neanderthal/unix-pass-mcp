@@ -288,6 +288,23 @@ Standard `pass` env vars are passed through (`PASSWORD_STORE_DIR`, `PASSWORD_STO
 
 The server instructions tell the model to treat returned secrets as confidential and never repeat them in responses, summaries, logs, or unrelated tool calls. This is guidance for the model, not a technical logging boundary: an MCP client may still store raw tool results in its conversation transcript. Review and configure the host's transcript and logging policy accordingly.
 
+### Pass a secret directly to a local application
+
+For a trusted local CLI that requires an environment variable, read the secret
+from `pass` and start the application in one command:
+
+```sh
+API_TOKEN="$(pass show services/example)" exec my-app
+```
+
+The value goes to the app without appearing in the model conversation or terminal
+output. Do not enable shell tracing (`set -x`), which can print expanded values.
+The app and its child processes inherit the variable. Process inspection by the
+same user, crash reports, or app logs may expose it. Prefer stdin, a file
+descriptor, or native secret-store support when available. Do not fetch the
+value with MCP `show` and forward it through another tool; the model has already
+received it.
+
 ---
 
 ## Operational behavior

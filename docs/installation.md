@@ -59,6 +59,24 @@ passphrase in that window, never in chat. A cancelled prompt should not be retri
 automatically. Keep `DISPLAY`/Wayland and desktop-session variables available to
 the server; use their actual session values rather than copying somebody else's.
 
+## Pass a secret directly to a local application
+
+For a trusted local CLI that accepts a credential through an environment
+variable, read it from `pass` and start the application in the same command:
+
+```sh
+API_TOKEN="$(pass show services/example)" exec my-app
+```
+
+The value goes to the app without appearing in the model conversation or
+terminal output. The command text, not the expanded value, is normally what the
+shell records in history. Do not enable shell tracing (`set -x`), which can
+print expanded values. The app and its child processes inherit the variable.
+Process inspection by the same user, crash reports, or app logs may expose it.
+Prefer stdin, a file descriptor, or native secret-store support when available.
+Do not call MCP `show` and then forward its result to another tool: the model
+has already received that value.
+
 ## Develop from a checkout
 
 ```bash
