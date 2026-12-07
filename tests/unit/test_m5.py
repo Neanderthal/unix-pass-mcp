@@ -114,6 +114,56 @@ def test_grep_rejects_invalid_timeout(monkeypatch: pytest.MonkeyPatch, timeout: 
         server.grep("x", True)
 
 
+def _make_entries(store_dir: Path, names: list[str], stub: dict[str, Any]) -> None:
+    for name in names:
+        path = store_dir / f"{name}.gpg"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"x")
+        stub["responses"][("show", name)] = f"pw-{name}\n"
+
+
+def test_grep_refuses_over_entry_cap(
+    initialized_store: Path, stub_pass: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _make_entries(initialized_store, ["a", "b", "c"], stub_pass)
+    monkeypatch.setenv("PASS_MCP_GREP_MAX_ENTRIES", "2")
+    with pytest.raises(PassError) as exc:
+        server.grep("^", confirm_decrypt_all=True)
+    assert exc.value.code == "too_many_entries"
+    assert stub_pass["calls"] == []  # refused before any decryption
+
+
+def test_grep_cap_disabled_with_zero(
+    initialized_store: Path, stub_pass: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _make_entries(initialized_store, ["a", "b", "c"], stub_pass)
+    monkeypatch.setenv("PASS_MCP_GREP_MAX_ENTRIES", "0")
+    result = server.grep("^", confirm_decrypt_all=True)
+    assert result["count"] == 3
+
+
+def test_grep_cap_counts_only_in_scope_entries(
+    initialized_store: Path, stub_pass: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _make_entries(initialized_store, ["web/a", "web/b", "personal/c"], stub_pass)
+    monkeypatch.setenv("PASS_MCP_ALLOWED_PATHS", "web/*")
+    monkeypatch.setenv("PASS_MCP_GREP_MAX_ENTRIES", "2")
+    # Only the two web/* entries count; personal/c is out of scope.
+    result = server.grep("^", confirm_decrypt_all=True)
+    assert result["count"] == 2
+
+
+@pytest.mark.parametrize("value", ["bad", "1.5", "abc"])
+def test_grep_rejects_invalid_cap(
+    initialized_store: Path, stub_pass: dict[str, Any], monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    _make_entries(initialized_store, ["a"], stub_pass)
+    monkeypatch.setenv("PASS_MCP_GREP_MAX_ENTRIES", value)
+    with pytest.raises(PassError):
+        server.grep("^", confirm_decrypt_all=True)
+    assert stub_pass["calls"] == []
+
+
 # ── simulate on set_field ────────────────────────────────────────────────────
 
 

@@ -89,6 +89,7 @@ Every `PassError` subclass carries a stable `code` field. Branch on this, not on
 | `destructive_disabled` | `DestructiveDisabled` | A destructive tool was called without `PASS_MCP_ALLOW_DESTRUCTIVE=1`. |
 | `network_disabled` | `NetworkDisabled` | `git_pull`/`git_push` called without `PASS_MCP_ALLOW_NETWORK=1`. |
 | `confirmation_required` | `PassError` | `grep` called without `confirm_decrypt_all=true`. Re-call with the flag if intended. |
+| `too_many_entries` | `PassError` | `grep` would decrypt more in-scope entries than `PASS_MCP_GREP_MAX_ENTRIES` (default 100). Narrow scope with `PASS_MCP_ALLOWED_PATHS`, or raise/disable the ceiling. |
 | `not_found` | `NotFound` | Pass-name doesn't exist (or `mv`/`cp` source missing). |
 | `already_exists` | `AlreadyExists` | Destination/target exists; pass `force=true` only on explicit user confirmation. |
 | `no_otpauth` | `PassError` | Entry has no `otpauth://` line. Use `otp_set` to add one. |
@@ -110,7 +111,7 @@ Every `PassError` subclass carries a stable `code` field. Branch on this, not on
 - **Inspect before retrying** mutations after `timeout` or cancellation: changes may
   already have completed. Read-only failures may be retried once after resolving
   the reported condition. For `gpg_error`, unlock the agent first.
-- **Recover with another tool** for: `confirmation_required` (re-call with the flag), `not_a_git_repo` (use FS-only tools instead).
+- **Recover with another tool** for: `confirmation_required` (re-call with the flag), `not_a_git_repo` (use FS-only tools instead), `too_many_entries` (narrow with `PASS_MCP_ALLOWED_PATHS`, or ask the operator to raise `PASS_MCP_GREP_MAX_ENTRIES`).
 
 ---
 
@@ -128,6 +129,7 @@ Every `PassError` subclass carries a stable `code` field. Branch on this, not on
 | `PASS_MCP_REQUIRE_AGENT` | `1` | Refuse to decrypt if gpg-agent unreachable. Set to `0` for batch ops after `unlock_agent`. |
 | `PASS_MCP_AUDIT_LOG` | `~/.local/state/unix-pass-mcp/audit.log` | JSONL action log. Empty string = disable. |
 | `PASS_MCP_GREP_TIMEOUT_SECONDS` | `120` | Per-call timeout for `grep` (decrypts permitted entries). |
+| `PASS_MCP_GREP_MAX_ENTRIES` | `100` | Max in-scope entries a single `grep` may decrypt. Over the cap it refuses with `too_many_entries` before decrypting anything. `0` (or negative) disables the cap. |
 
 ### Pass-through (read by `pass` itself)
 

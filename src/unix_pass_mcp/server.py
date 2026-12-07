@@ -30,7 +30,7 @@ from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import ValidationError
 
 from . import agent, audit, fields, git_cmd, otp, pass_cli, schemas, security, store
-from .errors import AgentUnavailable, AlreadyExists, NotFound, PassError
+from .errors import AgentUnavailable, AlreadyExists, NotFound, PassError, StoreMisconfigured
 
 
 def _tool_error(code: str, message: str) -> CallToolResult:
@@ -729,6 +729,31 @@ def cp(src: str, dst: str, force: bool = False) -> schemas.MoveResult:
 # ── grep (slow, opt-in) ──────────────────────────────────────────────────────
 
 
+# A single grep decrypts every in-scope entry. Without a ceiling, one call
+# against a large (or unscoped) store silently warms every secret key in
+# gpg-agent and returns their contents. The cap turns that into an explicit
+# decision: narrow scope with PASS_MCP_ALLOWED_PATHS, or raise/disable the
+# limit on purpose. `confirm_decrypt_all` acknowledges the *cost*; this bounds
+# the *blast radius*.
+_DEFAULT_GREP_MAX_ENTRIES = 100
+
+
+def _grep_max_entries() -> int | None:
+    """Ceiling on in-scope entries a single grep may decrypt. None = unlimited.
+
+    Unset → default. A value <= 0 disables the cap. Non-integer fails before
+    any decryption, consistent with how timeouts are validated.
+    """
+    raw = os.environ.get("PASS_MCP_GREP_MAX_ENTRIES")
+    if raw is None or raw.strip() == "":
+        return _DEFAULT_GREP_MAX_ENTRIES
+    try:
+        value = int(raw.strip())
+    except ValueError as exc:
+        raise StoreMisconfigured("PASS_MCP_GREP_MAX_ENTRIES must be an integer") from exc
+    return None if value <= 0 else value
+
+
 @tool(
     name="grep",
     description=(
@@ -772,6 +797,14 @@ def grep(
         # Validate the regex before decrypting anything. User input is always an operand.
         pass_cli.grep_lines("", pattern, case_insensitive=case_insensitive, timeout=remaining())
         names = [name for name in store.list_names() if security.path_allowed(name)]
+        max_entries = _grep_max_entries()
+        if max_entries is not None and len(names) > max_entries:
+            raise PassError(
+                f"grep would decrypt {len(names)} in-scope entries, over the limit of "
+                f"{max_entries}. Narrow scope with PASS_MCP_ALLOWED_PATHS, or raise the "
+                f"ceiling with PASS_MCP_GREP_MAX_ENTRIES (set it to 0 to disable).",
+                code="too_many_entries",
+            )
         if names:
             _require_agent_if_configured()
         matches = []

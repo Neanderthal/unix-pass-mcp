@@ -77,6 +77,12 @@ including leading-dash patterns. Invalid expressions fail before decryption.
 120 seconds). `PASS_MCP_TIMEOUT_SECONDS` controls ordinary subprocesses (default
 15 seconds). Explicit operation budgets override that default.
 
+`PASS_MCP_GREP_MAX_ENTRIES` caps how many in-scope entries one `grep` may decrypt
+(default 100). The count is taken after path filtering; over the cap, `grep`
+refuses with `too_many_entries` before decrypting anything, so `confirm_decrypt_all`
+acknowledges the cost while the cap bounds the blast radius. A value of 0 or less
+disables it; a non-integer fails before execution.
+
 ## Secret handling and editing
 
 Passwords, bodies, and desktop passphrases travel through stdin, never command

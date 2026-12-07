@@ -21,6 +21,7 @@ def isolated_environment(
         "PASS_MCP_ALLOW_UNSAFE",
         "PASS_MCP_TIMEOUT_SECONDS",
         "PASS_MCP_GREP_TIMEOUT_SECONDS",
+        "PASS_MCP_GREP_MAX_ENTRIES",
         "PASSWORD_STORE_KEY",
         "PASSWORD_STORE_SIGNING_KEY",
     ):
