@@ -19,6 +19,11 @@ It delegates encryption and storage to `pass` and GnuPG. The API reference is
   and environments are assembled here; commands launch through `pass_cli.execute`.
 - `fields.py`: multiline parsing and editing; `otp.py`: native RFC 6238 TOTP.
 - `git_cmd.py`: fixed git commands, porcelain parsing, and remote URL redaction.
+- `passref.py`: the `passref run` launcher — a companion CLI (not an MCP tool)
+  that resolves `passref:<name>[#field]` references through `pass_cli` and the
+  path allowlist, injects them into a child process via env/stdin, and redacts
+  the value from the child's output. Keeps secrets out of the model transcript
+  for terminal workflows; it is a handoff, not a sandbox.
 - `errors.py`, `audit.py`, `schemas.py`: error codes, action logs, result schemas.
 
 ## Tool capabilities

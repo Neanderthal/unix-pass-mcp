@@ -29,6 +29,7 @@ Issues = "https://github.com/Neanderthal/unix-pass-mcp/issues"
 
 [project.scripts]
 unix-pass-mcp = "unix_pass_mcp.server:main"
+passref = "unix_pass_mcp.passref:main"
 
 [project.optional-dependencies]
 dev = [

@@ -53,6 +53,25 @@ agents that branch on result shapes.
 
 `rm` is intentionally not shipped yet.
 
+### Companion CLI: `passref run` (not an MCP tool)
+
+For terminal workflows where a secret feeds a shell command, use the `passref`
+launcher instead of `show` so the plaintext never reaches the model. It
+resolves `passref:<name>[#field]` references through the same `pass_cli`
+chokepoint and `PASS_MCP_ALLOWED_PATHS` allowlist, injects the value into the
+child via `--env NAME=<ref>` or `--stdin <ref>`, and masks it in the child's
+output (`--no-redact` to disable).
+
+```
+passref run --env GH_TOKEN=passref:ci/github/token -- gh release upload v1 ./dist/*
+passref run --stdin passref:web/github.com/alice -- docker login -u alice --password-stdin
+```
+
+Exit codes: `0`+ propagate the child's status; `2` argument/usage error; `1`
+reference resolution failure (bad name, out of scope, decrypt error); `127`
+command not found. It keeps secrets out of the transcript but does not sandbox
+the command — gate what the agent may run.
+
 ---
 
 ## Error codes
