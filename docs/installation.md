@@ -9,7 +9,7 @@ MCP tools become available to your AI host and model. Start with a throwaway sto
 The versioned PyPI package is the recommended install:
 
 ```bash
-uvx --from unix-pass-mcp==0.2.1 unix-pass-mcp
+uvx --from unix-pass-mcp==0.3.0 unix-pass-mcp
 ```
 
 The process speaks MCP over stdio; running it directly waits for an MCP client.
@@ -19,7 +19,7 @@ The process speaks MCP over stdio; running it directly waits for an MCP client.
 Use the tagged source when testing the repository release directly:
 
 ```bash
-uvx --from git+https://github.com/Neanderthal/unix-pass-mcp@v0.2.1 unix-pass-mcp
+uvx --from git+https://github.com/Neanderthal/unix-pass-mcp@v0.3.0 unix-pass-mcp
 ```
 
 ## Codex

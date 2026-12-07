@@ -64,7 +64,7 @@ class PassMCP(MCPServer):
 
 mcp = PassMCP(
     name="unix-pass-mcp",
-    version="0.2.1",
+    version="0.3.0",
     instructions=(
         "Read/write access to the Unix `pass` password manager. "
         "Treat every secret returned by a tool (passwords, fields, TOTP codes, "

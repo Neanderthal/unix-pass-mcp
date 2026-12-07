@@ -92,7 +92,7 @@ async def record(output: Path) -> None:
             scene(
                 "Install from the release source (run once):\n\n"
                 "uvx --from git+https://github.com/Neanderthal/\n"
-                "unix-pass-mcp@v0.2.1 unix-pass-mcp\n\n"
+                "unix-pass-mcp@v0.3.0 unix-pass-mcp\n\n"
                 "Prerequisites: Python 3.11+, uv, pass, GnuPG.",
                 7,
             )

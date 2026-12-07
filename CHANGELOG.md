@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+- Add the `passref` companion CLI (`passref run`) for terminal secret handoff:
+  resolve `passref:<name>[#field]` references through the existing `pass` chokepoint
+  and `PASS_MCP_ALLOWED_PATHS` allowlist, inject the value into a child process via
+  `--env`/`--stdin`, and mask it in the child's output. The agent emits only the
+  reference, so plaintext never enters the model context, host transcript, or
+  provider logs. A handoff, not a sandbox — gate the commands an agent may run.
+- Cap how many in-scope entries a single `grep` may decrypt via
+  `PASS_MCP_GREP_MAX_ENTRIES` (default 100). Over the cap, `grep` refuses with
+  `too_many_entries` before decrypting anything; `0` disables the cap.
+
 ## 0.2.1
 
 - Add model instructions to keep secret tool results out of assistant messages,

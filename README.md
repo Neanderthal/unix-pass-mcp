@@ -76,7 +76,7 @@ Install the published PyPI release:
 
 ```bash
 claude mcp add unix-pass -e 'PASS_MCP_ALLOWED_PATHS=web/*' -- \
-  uvx --from unix-pass-mcp==0.2.1 unix-pass-mcp
+  uvx --from unix-pass-mcp==0.3.0 unix-pass-mcp
 ```
 
 Copy-paste configurations: [Codex](examples/clients/codex.toml),
