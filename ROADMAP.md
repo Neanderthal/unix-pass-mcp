@@ -122,7 +122,7 @@ Deferred from original M5 plan:
 - [x] Versioned client examples for Codex, Claude Code, and Claude Desktop
 - [x] Tested stdio installation and compatibility with legacy/modern protocol clients
 - [x] PyPI Trusted Publishing and MCP Registry workflow prepared
-- [ ] First PyPI upload and live MCP Registry record verified
+- [x] PyPI upload and live MCP Registry record verified (v0.3.0 via the release workflow; v0.2.0 initial)
 - [x] Synthetic-store MP4/GIF demo and reproducible recording scripts
 - [x] Curated-directory PR submitted: punkpeye/awesome-mcp-servers#18526
 - [ ] Glama submission (account sign-in pending)

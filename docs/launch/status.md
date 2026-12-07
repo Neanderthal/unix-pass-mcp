@@ -1,14 +1,14 @@
-# Launch status — 2026-11-04
+# Launch status — 2026-12-08
 
 | Deliverable | Verified state |
 |---|---|
-| GitHub beta | [v0.2.0 published](https://github.com/Neanderthal/unix-pass-mcp/releases/tag/v0.2.0) with wheel, source archive, checksums, manifest, and demo assets |
-| Source installation | Clean `uvx --from git+https://github.com/Neanderthal/unix-pass-mcp@v0.2.0 unix-pass-mcp` connection discovered 24 tools and completed a scoped read-only listing |
-| CI | [Release and publication workflow passed](https://github.com/Neanderthal/unix-pass-mcp/actions/runs/41740564427); build and tests passed on Python 3.11–3.13 |
-| Installation examples | Codex, Claude Code, and Claude Desktop examples use the pinned PyPI package |
+| GitHub release | [v0.3.0 published](https://github.com/Neanderthal/unix-pass-mcp/releases/tag/v0.3.0) with wheel, source archive, `SHA256SUMS.txt`, and `server.json` manifest (initial beta: [v0.2.0](https://github.com/Neanderthal/unix-pass-mcp/releases/tag/v0.2.0)) |
+| Clean install | `uvx --from unix-pass-mcp==0.3.0 passref …` installed the published 0.3.0 from PyPI and ran the shipped `passref` launcher. v0.2.0 source install previously discovered 24 tools and completed a scoped read-only listing |
+| CI | [v0.3.0 release workflow passed](https://github.com/Neanderthal/unix-pass-mcp/actions/runs/47945169825): build, tests, PyPI publish, and MCP Registry publish all succeeded |
+| Installation examples | Codex, Claude Code, and Claude Desktop examples pin `unix-pass-mcp==0.3.0` |
 | Demo | 83-second MP4/GIF, rendered from real calls against synthetic credentials; recording script and asciicast included |
-| PyPI | [Version 0.2.0 published](https://pypi.org/project/unix-pass-mcp/0.2.0/) through GitHub OIDC and verified in the public API |
-| Official MCP Registry | `io.github.Neanderthal/unix-pass-mcp` version 0.2.0 published and verified in the public API |
+| PyPI | [Version 0.3.0 published](https://pypi.org/project/unix-pass-mcp/0.3.0/) through GitHub OIDC and verified live in the public API |
+| Official MCP Registry | `io.github.Neanderthal/unix-pass-mcp` version 0.3.0 published and verified in the public API |
 | Curated directory | [awesome-mcp-servers PR #18526](https://github.com/punkpeye/awesome-mcp-servers/pull/18526) submitted; awaiting maintainers |
 | Glama | `glama.json` prepared; repository submission requires account sign-in. No live listing verified |
 | Early-user pilot | [Feedback issue #1](https://github.com/Neanderthal/unix-pass-mcp/issues/1) open; five installations and return visits remain targets |
