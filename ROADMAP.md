@@ -2,7 +2,7 @@
 
 Milestone-driven. Each milestone is independently shippable and adds capability without weakening defaults.
 
-**Status:** M0 ✅ · M1 ✅ · M2 ✅ · M3a git ✅ · M3b init/reencrypt ✅ · M4 ✅ · M5 ✅ · M6 distribution next
+**Status:** M0 ✅ · M1 ✅ · M2 ✅ · M3a git ✅ · M3b init/reencrypt ✅ · M4 ✅ · M5 ✅ · M7 exposure-hardening ✅ · M6 distribution next
 
 ---
 
@@ -129,6 +129,19 @@ Deferred from original M5 plan:
 - [ ] Optional: `Dockerfile` for sandboxed execution (mounts `~/.password-store` and `~/.gnupg` read-only by default)
 
 **Done when**: a user can `pipx install unix-pass-mcp` and add three lines to their MCP client config.
+
+---
+
+## M7 — Secret-exposure hardening ✅
+
+Keep plaintext out of the model transcript, and bound how much a single read can decrypt.
+
+- [x] `passref run` companion CLI — resolves `passref:<name>[#field]` references through the existing `pass_cli` chokepoint and `PASS_MCP_ALLOWED_PATHS` allowlist, injects the value into a child process via `--env`/`--stdin`, and masks it in the child's output. The agent emits only the reference, so the secret never enters the model context/host transcript/provider logs. A handoff, not a sandbox — pair with a command allowlist on whatever shell tool the agent drives.
+- [x] `PASS_MCP_GREP_MAX_ENTRIES` (default 100) — `grep` refuses with `too_many_entries` before decrypting when the in-scope count exceeds the cap, so one call can't silently warm every secret key. `confirm_decrypt_all` acknowledges the cost; the cap bounds the blast radius.
+
+**Verified**: 421 unit tests, all green; exercised end-to-end against a throwaway GPG key + temp store (env/stdin injection, field refs, allowlist refusal, traversal rejection, stdout+stderr redaction, exit-code propagation, grep cap refuse/disable).
+
+Still open: a resolver backend so `passref` can dereference through the existing pass API server (the one the browser extension uses), not just the local `pass` chokepoint.
 
 ---
 

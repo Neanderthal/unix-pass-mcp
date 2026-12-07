@@ -25,7 +25,7 @@ Single-chokepoint subprocess. Strict input validation. No shell, no clipboard, n
 
 ---
 
-> **Status — M5 complete.** Read · safe-write · key administration · TOTP/OTP · git · hardening surfaces all shipped.
+> **Status — M5 + exposure-hardening complete.** Read · safe-write · key administration · TOTP/OTP · git · hardening · `passref` terminal handoff all shipped.
 > **24 tools with unit, real-GPG integration, and stdio protocol regression suites.**
 > See [installation examples](docs/installation.md), the [demo](docs/demo.md), and
 > [release/publishing instructions](docs/releasing.md).
@@ -212,7 +212,7 @@ For account creation / profile filling workflows that combine `unix-pass-mcp` wi
 | `show_field` | Decrypt and return one named metadata field (`URL`, `Username`, `otpauth`, …). Case-insensitive. |
 | `show_metadata` | Decrypt and return only the entry shape (field names, password presence, and line count). Password value is never returned. |
 | `unlock_agent` | Pop a desktop password dialog (zenity/kdialog) and warm gpg-agent's cache via loopback pinentry. Optional `target` for multi-recipient stores — pass an explicit pass-name if a no-arg call returns `wrong_passphrase_or_decrypt_failed`, which can happen on legacy stores where the smallest entry is encrypted to a rotated subkey. The LLM never sees the passphrase. |
-| `grep` | Search inside the decrypted body of permitted entries. Slow + costly (decrypts permitted entries) — requires `confirm_decrypt_all=true`. Marked sensitive. Honours `PASS_MCP_ALLOWED_PATHS`. |
+| `grep` | Search inside the decrypted body of permitted entries. Slow + costly (decrypts permitted entries) — requires `confirm_decrypt_all=true`, and refuses above `PASS_MCP_GREP_MAX_ENTRIES` (default 100). Marked sensitive. Honours `PASS_MCP_ALLOWED_PATHS`. |
 | `otp` | Compute the current TOTP code from an entry's `otpauth://` line. Returns code + `seconds_remaining`. Marked sensitive. Native RFC 6238 — no `pass-otp` runtime dependency. |
 | `otp_uri` | Return the raw `otpauth://` URI (contains the secret). Use only when re-enrolling the same secret elsewhere. |
 
@@ -261,6 +261,7 @@ Server-specific env vars:
 | `PASS_MCP_ALLOW_UNSAFE` | unset | Bypass strict startup checks (world-readable store, weak umask). **Don't.** |
 | `PASS_MCP_ALLOWED_PATHS` | unset (= all) | Comma-separated fnmatch globs scoping which entries the server may touch |
 | `PASS_MCP_GREP_TIMEOUT_SECONDS` | `120` | Per-call timeout for `grep` (decrypts permitted entries) |
+| `PASS_MCP_GREP_MAX_ENTRIES` | `100` | Max in-scope entries one `grep` may decrypt; over the cap it refuses with `too_many_entries` before decrypting. `0` disables the cap |
 | `PASS_MCP_REQUIRE_AGENT` | `1` | Refuse to decrypt if `gpg-agent` is not reachable |
 | `PASS_MCP_AUDIT_LOG` | `~/.local/state/unix-pass-mcp/audit.log` | Append-only JSONL log of actions; set to empty string to disable |
 | `PASS_MCP_TIMEOUT_SECONDS` | `15` | Per-call subprocess timeout |
@@ -279,7 +280,8 @@ Standard `pass` env vars are passed through (`PASSWORD_STORE_DIR`, `PASSWORD_STO
 |---|---|
 | **No shell.** | Every `pass` invocation goes through one chokepoint (`pass_cli.run`) using argument lists with shell execution disabled. Process launches are centralized in `pass_cli.execute`. |
 | **Strict input validation.** | Pass-names match `^[A-Za-z0-9._@-][A-Za-z0-9._@/-]*$`, ≤256 chars, no `..`, no leading `-`, no control chars. gpg-ids match a positive allowlist. |
-| **Path allowlist.** | `PASS_MCP_ALLOWED_PATHS` lets you scope the server to e.g. `"work/*,personal/notes/*"` to restrict the entries exposed to the MCP host. Honoured by `grep` and `unlock_agent` too. |
+| **Path allowlist.** | `PASS_MCP_ALLOWED_PATHS` lets you scope the server to e.g. `"work/*,personal/notes/*"` to restrict the entries exposed to the MCP host. Honoured by `grep`, `unlock_agent`, and the `passref` launcher too. |
+| **Terminal handoff.** | The `passref run` companion CLI injects a referenced secret into a child process (env/stdin) instead of returning it to the model, keeping plaintext out of the transcript. See [Passing secrets to terminal commands](#passing-secrets-to-terminal-commands-without-exposing-them-passref-run). |
 | **Sensitive output flagged.** | `show`, `show_field`, `generate`, `otp`, `otp_uri`, `grep`, and simulated field ops carry `meta.sensitive = true` so MCP hosts can refuse to log/cache. |
 | **Stderr sanitization.** | Anything between `-----BEGIN`/`-----END` markers is stripped before raising errors; output is truncated to 2 KB. |
 | **Audit log records names only.** | Never values, never field contents, never grep patterns. |
@@ -288,15 +290,40 @@ Standard `pass` env vars are passed through (`PASSWORD_STORE_DIR`, `PASSWORD_STO
 
 The server instructions tell the model to treat returned secrets as confidential and never repeat them in responses, summaries, logs, or unrelated tool calls. This is guidance for the model, not a technical logging boundary: an MCP client may still store raw tool results in its conversation transcript. Review and configure the host's transcript and logging policy accordingly.
 
-### Passing secrets to local applications
+### Passing secrets to terminal commands without exposing them (`passref run`)
 
-This server does not yet provide a hidden, server-side handoff from `pass` to a
-local application. The `show` tool returns the requested value to the MCP host
-and model. Do not ask an agent to run `pass show` through a shell as a workaround:
-that bypasses this server's path checks and audit policy, and may expose the
-output in tool history. Generic handoff needs a local client/broker path that
-keeps the secret out of the assistant transcript, or an explicit user-mediated
-transfer. MCP tool descriptions alone cannot provide that channel.
+For terminal workflows, the package ships a companion CLI, `passref`, so an
+agent never has to call `show` and splice a plaintext secret into a command —
+which would drop it into the model context, the host transcript, and the
+provider's logs. The agent emits only a *reference*; `passref` resolves it and
+injects the value into the child process:
+
+```bash
+passref run --env GH_TOKEN=passref:ci/github/token -- gh release upload v1 ./dist/*
+passref run --stdin passref:web/github.com/alice -- docker login -u alice --password-stdin
+passref run --env PGPASSWORD=passref:db/prod#Password -- psql -h db.internal -U app
+```
+
+Reference grammar: `passref:<pass-name>` is line 1 (the password);
+`passref:<pass-name>#<field>` is a `Key: value` metadata field. Inject with
+`--env NAME=<ref>` (repeatable) or `--stdin <ref>`. Resolution goes through the
+same `pass` chokepoint and honours `PASS_MCP_ALLOWED_PATHS`, so an out-of-scope
+reference is refused. The resolved value is masked in the child's stdout/stderr
+(`--no-redact` to disable).
+
+What it does and does not do:
+
+- **Does:** keep the secret out of the model/transcript/provider — the exposure
+  the sensitive-output flags could only warn about.
+- **Does not:** sandbox the command. Once a value is in a child's environment, a
+  hostile or careless command can still exfiltrate it, and redaction matches
+  exact bytes only. `passref` is a handoff, not a sandbox — gate what the agent
+  is allowed to run.
+
+Do not ask an agent to run `pass show` through a shell as a workaround: that
+bypasses this server's path checks and audit policy. Use `passref` (no plaintext
+to the model) or `show` (plaintext to the model, only in a user-authorized flow)
+— nothing in between.
 
 ---
 
