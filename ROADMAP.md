@@ -141,7 +141,7 @@ Keep plaintext out of the model transcript, and bound how much a single read can
 
 **Verified**: 421 unit tests, all green; exercised end-to-end against a throwaway GPG key + temp store (env/stdin injection, field refs, allowlist refusal, traversal rejection, stdout+stderr redaction, exit-code propagation, grep cap refuse/disable).
 
-Still open: a resolver backend so `passref` can dereference through the existing pass API server (the one the browser extension uses), not just the local `pass` chokepoint.
+Won't do: a resolver backend routing `passref` through the browser extension's pass "API server". That server is **passff** — a one-shot Firefox native-messaging host (`~/.mozilla/native-messaging-hosts/passff.py`) that just wraps `pass show` and returns plaintext; there is no HTTP/socket daemon. The browser avoids leaking to an LLM because its *consumer* is Firefox, not because passff protects anything. `passref` already performs the same `pass show` resolution locally and its consumer is the child process, so the shape matches. Going through passff would add indirection and regress security (it enforces no path allowlist, no symlink/traversal checks, and sets `PASSWORD_STORE_GPG_OPTS` — which this project deliberately refuses to propagate). Revisit only if a real network/socket pass daemon (e.g. an `rbw`-style agent) is introduced.
 
 ---
 
