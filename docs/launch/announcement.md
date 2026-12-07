@@ -7,15 +7,23 @@ and want to connect that store to an MCP client.
 
 It runs locally over stdio and starts read-only. Entry globs control the exposed
 scope; writes, recipient changes, and git network operations require separate
-opt-ins. Tools cover account lookup, credential fields, TOTP, and store health.
+opt-ins. A bulk body search is capped, so one call can't silently decrypt the
+whole store. Tools cover account lookup, credential fields, TOTP, and store health.
 
 The release includes versioned examples for Codex, Claude Code, and Claude
 Desktop, plus a short demo using only synthetic credentials. Linux is the tested
 platform.
 
-This grants the AI host access to returned secrets. Local storage does not stop
-the host/model from forwarding them elsewhere. Start with a throwaway store and
-review the documented boundaries before exposing real accounts.
+Reading a secret through the MCP still hands it to the AI host and model, and
+local storage doesn't stop them from forwarding it elsewhere. For terminal
+workflows there's now a companion command, `passref run`, that injects a secret
+into a child process instead of returning it to the model, so the plaintext stays
+out of the chat transcript and host logs. It resolves a reference like
+`passref:web/example.com/alice`, honours the same path scope, and masks the value
+in the command's output. It doesn't sandbox the command, though: anything you run
+can still do what it likes with the secret it's handed, so gate what the agent is
+allowed to execute. Start with a throwaway store and review the documented
+boundaries before exposing real accounts.
 
 I'm looking for five early users to try installation and report setup friction,
 GPG/pinentry problems, and which tools they actually use. Please keep credentials
