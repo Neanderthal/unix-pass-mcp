@@ -2,7 +2,7 @@
 # Requires uv, pass, GnuPG, and an initialized store. All operations start read-only.
 [mcp_servers.unix-pass]
 command = "uvx"
-args = ["--from", "unix-pass-mcp==0.3.0", "unix-pass-mcp"]
+args = ["--from", "unix-pass-mcp==0.4.0", "unix-pass-mcp"]
 env_vars = ["DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"]
 
 [mcp_servers.unix-pass.env]

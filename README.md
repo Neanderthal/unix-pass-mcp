@@ -76,7 +76,7 @@ Install the published PyPI release:
 
 ```bash
 claude mcp add unix-pass -e 'PASS_MCP_ALLOWED_PATHS=web/*' -- \
-  uvx --from unix-pass-mcp==0.3.0 unix-pass-mcp
+  uvx --from unix-pass-mcp==0.4.0 unix-pass-mcp
 ```
 
 Copy-paste configurations: [Codex](examples/clients/codex.toml),
@@ -194,6 +194,8 @@ Each `-e KEY=VALUE` flag sets one env var on the spawned server. To change env o
 ### Driving an autonomous agent
 
 For account creation / profile filling workflows that combine `unix-pass-mcp` with a browser-controlling MCP, load [`.claude/rules/agent-workflow.md`](./.claude/rules/agent-workflow.md) into the agent's system prompt. It defines the canonical naming convention (`web/<domain>/<handle>`), body format, and signup/login/rotation loops.
+
+The server also ships that guidance at runtime: the **`pass_usage`** MCP prompt and the **`passmcp://agent-workflow`** resource return a short safety-first playbook, so any host can fetch "how to use me" without manual setup. A distributable Claude Code skill mirroring it lives in [`skills/unix-pass/SKILL.md`](./skills/unix-pass/SKILL.md) — copy it into `~/.claude/skills/` to use it.
 
 ---
 

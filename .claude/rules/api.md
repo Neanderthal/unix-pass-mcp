@@ -74,6 +74,21 @@ the command — gate what the agent may run.
 
 ---
 
+## Prompts and resources
+
+The server ships its own usage guidance so a host can fetch "how to use me"
+instead of relying on an operator pasting it into a system prompt.
+
+| Kind | Name / URI | Returns |
+|---|---|---|
+| Prompt | `pass_usage` | A short, safety-first playbook: scope/capability errors to stop on, naming, find-before-generate, and how to hand a secret to a browser field or terminal command (`passref run`) without leaking it. |
+| Resource | `passmcp://agent-workflow` (`text/markdown`) | The same playbook as a readable markdown resource. |
+
+Both are sourced from `src/unix_pass_mcp/guidance.py`. A distributable Claude Code
+skill mirroring this guidance lives in `skills/unix-pass/SKILL.md`.
+
+---
+
 ## Error codes
 
 Every `PassError` subclass carries a stable `code` field. Branch on this, not on the message.

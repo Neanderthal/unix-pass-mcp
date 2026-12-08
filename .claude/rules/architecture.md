@@ -24,6 +24,10 @@ It delegates encryption and storage to `pass` and GnuPG. The API reference is
   path allowlist, injects them into a child process via env/stdin, and redacts
   the value from the child's output. Keeps secrets out of the model transcript
   for terminal workflows; it is a handoff, not a sandbox.
+- `guidance.py`: the embedded agent playbook served by the `pass_usage` MCP prompt
+  and the `passmcp://agent-workflow` resource (both registered in `server.py`), so a
+  host can fetch usage guidance at runtime. A matching Claude Code skill lives in
+  `skills/unix-pass/SKILL.md`.
 - `errors.py`, `audit.py`, `schemas.py`: error codes, action logs, result schemas.
 
 ## Tool capabilities

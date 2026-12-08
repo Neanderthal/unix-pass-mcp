@@ -29,7 +29,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import ValidationError
 
-from . import agent, audit, fields, git_cmd, otp, pass_cli, schemas, security, store
+from . import agent, audit, fields, git_cmd, guidance, otp, pass_cli, schemas, security, store
 from .errors import AgentUnavailable, AlreadyExists, NotFound, PassError, StoreMisconfigured
 
 
@@ -64,7 +64,7 @@ class PassMCP(MCPServer):
 
 mcp = PassMCP(
     name="unix-pass-mcp",
-    version="0.3.0",
+    version="0.4.0",
     instructions=(
         "Read/write access to the Unix `pass` password manager. "
         "Treat every secret returned by a tool (passwords, fields, TOTP codes, "
@@ -1075,6 +1075,33 @@ def reencrypt(subfolder: str | None = None) -> schemas.RecipientResult:
     # Re-use init's safety checks (won't raise would_lock_out since current ids
     # are by definition the ones we used to read the store).
     return init(current, subfolder=sub, force=False)
+
+
+# ── usage guidance: an MCP prompt + resource so hosts can fetch "how to use me" ──
+
+
+@mcp.prompt(
+    name="pass_usage",
+    title="How to use unix-pass-mcp",
+    description=(
+        "A short, safety-first playbook for driving this server: scope/capability "
+        "errors to stop on, naming, find-before-generate, and how to hand a secret "
+        "to a browser field or terminal command (via `passref run`) without leaking it."
+    ),
+)
+def pass_usage() -> str:
+    return guidance.AGENT_PLAYBOOK
+
+
+@mcp.resource(
+    "passmcp://agent-workflow",
+    name="agent-workflow",
+    title="unix-pass-mcp agent workflow",
+    description="The same safety-first playbook as the `pass_usage` prompt, in markdown.",
+    mime_type="text/markdown",
+)
+def agent_workflow_resource() -> str:
+    return guidance.AGENT_PLAYBOOK
 
 
 def main() -> None:

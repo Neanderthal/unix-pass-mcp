@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+- Ship usage guidance at runtime: a `pass_usage` MCP prompt and a
+  `passmcp://agent-workflow` resource return a short, safety-first playbook
+  (scope/capability errors to stop on, naming, find-before-generate, and how to
+  hand a secret to a browser field or terminal command via `passref run` without
+  leaking it). Both are sourced from `src/unix_pass_mcp/guidance.py`.
+- Add a distributable Claude Code skill `skills/unix-pass/SKILL.md` mirroring the
+  same guidance for Claude Code users.
+
 ## 0.3.0
 
 - Add the `passref` companion CLI (`passref run`) for terminal secret handoff:
